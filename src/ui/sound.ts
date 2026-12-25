@@ -1,63 +1,45 @@
-/**
- * Provisional music, generated in the browser: running water and slow plucked
- * notes. It will be replaced by a recording; volume and entry follow Black Sea.
- */
-const VOLUME = 0.62
-const NOTES = [146.83, 174.61, 220, 261.63, 293.66, 349.23, 440, 523.25]
-const PHRASES = [[0, 2, 4, 6], [1, 3, 5, 7], [0, 3, 4, 5], [2, 4, 1, 6], [0, 2, 5, 4], [1, 4, 3, 2]]
-const BAR = 5.2
+/** Thomas Tallis, Spem in alium. Oxford Camerata, conducted by Jeremy Summerly. */
+const TRACK = 'music/spem-in-alium.mp3'
+/** The recording opens almost in silence: it enters here, in seconds, just before a swell. */
+const ENTRY = 8.5, FADE_IN = 0.6
+/** Its first minute is about 10 dB softer than the rest, so it is lifted and then let down. */
+const LIFT = 2.2, SETTLED = 75
 
-function compose(context: BaseAudioContext) {
-  const rate = context.sampleRate, length = Math.floor(rate * BAR * PHRASES.length)
-  const buffer = context.createBuffer(2, length, rate)
-  for (let channel = 0; channel < 2; channel++) {
-    const out = buffer.getChannelData(channel)
-    let low = 0, band = 0, seed = 17 + channel
-    for (let i = 0; i < length; i++) {
-      seed = (seed * 16807) % 2147483647
-      const white = (seed / 2147483647) * 2 - 1, t = i / length
-      low += (white - low) * 0.055
-      band += (low - band) * 0.012
-      out[i] = (low - band) * 0.16 * (0.8 + 0.2 * Math.sin(2 * Math.PI * (3 * t + channel * 0.3)))
-    }
-    PHRASES.forEach((phrase, bar) => phrase.forEach((note, k) => {
-      const start = Math.floor((bar * BAR + k * 1.15 + channel * 0.011) * rate), f = NOTES[note]
-      const tail = Math.floor(rate * 4.6), level = 0.085 * (k ? 0.8 : 1)
-      for (let i = 0; i < tail; i++) {
-        const s = i / rate, env = Math.min(1, s / 0.012) * Math.exp(-s * 1.15) * (1 - i / tail)
-        out[(start + i) % length] += level * env * (Math.sin(2 * Math.PI * f * s) + 0.35 * Math.sin(4 * Math.PI * f * s) * Math.exp(-s * 2) + 0.4 * Math.sin(Math.PI * f * s))
-      }
-    }))
-    PHRASES.forEach((phrase, bar) => {
-      const start = Math.floor(bar * BAR * rate), size = Math.floor(rate * BAR * 1.5), f = NOTES[phrase[0]] / 2
-      for (let i = 0; i < size; i++) {
-        const s = i / rate, env = Math.sin((Math.PI * i) / size) ** 2 * 0.05
-        out[(start + i) % length] += env * (Math.sin(2 * Math.PI * f * s) + 0.6 * Math.sin(2 * Math.PI * f * 1.5 * s + channel))
-      }
-    })
-  }
-  return buffer
-}
+/** Volume of Storm over the Black Sea. */
+export const music = { volume: 0.62 }
 
 export class Sound {
   private wanted = true
   private started = false
+  private playing = false
+  private broken = false
+  private audio = new Audio()
   private context?: AudioContext
-  private buffer?: AudioBuffer
-  private source?: AudioBufferSourceNode
+  /** Shape of the entry, and the volume chosen in the panel. */
+  private swell?: GainNode
+  private level?: GainNode
   private release?: () => void
   private offer?: number
 
   constructor(private button: HTMLButtonElement, private hint: HTMLElement, private choice: HTMLElement) {
+    const { audio } = this
+    audio.preload = 'auto'
+    audio.addEventListener('loadedmetadata', () => { audio.currentTime = ENTRY }, { once: true })
+    audio.addEventListener('error', () => this.fail())
+    audio.addEventListener('ended', () => {
+      audio.currentTime = ENTRY
+      audio.play().then(() => this.enter()).catch(() => {})
+    })
+    audio.src = new URL(TRACK, document.baseURI).href
     try {
       this.context = new AudioContext()
-      this.buffer = compose(this.context)
+      this.swell = this.context.createGain()
+      this.level = this.context.createGain()
+      this.context.createMediaElementSource(audio).connect(this.swell).connect(this.level).connect(this.context.destination)
+      this.setVolume()
       this.context.onstatechange = () => this.play()
     } catch {
-      this.wanted = false
-      button.disabled = true
-      button.textContent = 'Audio unavailable'
-      hint.textContent = ''
+      this.fail()
     }
     const unlock = (event: Event) => {
       const target = event.target as Node
@@ -73,11 +55,27 @@ export class Sound {
     choice.querySelector<HTMLButtonElement>('#withoutAudio')!.onclick = () => this.mute()
   }
 
+  setVolume() {
+    if (this.level) this.level.gain.value = music.volume
+  }
+
   private show(on: boolean) {
+    if (this.broken) return
     this.button.setAttribute('aria-pressed', String(on))
     this.button.textContent = on ? 'Sound on' : 'Sound off'
-    this.button.title = on ? 'Mute music' : 'Play music'
+    this.button.title = `${on ? 'Mute' : 'Play'} music: Thomas Tallis, Spem in alium`
     this.hint.textContent = on ? 'Music will start as the painting fades.' : 'Click anywhere on the screen to start the experience with music.'
+  }
+
+  /** Without the recording the experience goes on in silence. */
+  private fail() {
+    this.show(false)
+    this.broken = true
+    this.wanted = false
+    this.button.disabled = true
+    this.button.textContent = 'Audio unavailable'
+    this.hint.textContent = ''
+    if (this.started) this.go()
   }
 
   private go() {
@@ -88,18 +86,37 @@ export class Sound {
     this.release = undefined
   }
 
+  private ask() {
+    this.show(false)
+    this.button.hidden = true
+    this.choice.hidden = false
+  }
+
+  private enter() {
+    const gain = this.swell!.gain, now = this.context!.currentTime
+    const left = Math.max(0, SETTLED - this.audio.currentTime), from = 1 + (LIFT - 1) * Math.min(1, left / (SETTLED - ENTRY))
+    gain.cancelScheduledValues(now)
+    gain.setValueAtTime(0, now)
+    gain.linearRampToValueAtTime(from, now + FADE_IN)
+    if (left > FADE_IN) gain.linearRampToValueAtTime(1, now + left)
+  }
+
   private play() {
-    const { context, buffer } = this
-    if (!this.started || !this.wanted || !context || !buffer || context.state !== 'running' || this.source) return
-    const gain = context.createGain()
-    gain.gain.value = VOLUME
-    this.source = context.createBufferSource()
-    this.source.buffer = buffer
-    this.source.loop = true
-    this.source.connect(gain).connect(context.destination)
-    this.source.start()
-    this.show(true)
-    this.go()
+    if (!this.started || !this.wanted || this.playing || this.context?.state !== 'running') return
+    this.playing = true
+    clearTimeout(this.offer)
+    // A slow download must not hold the painting back for long.
+    this.offer = window.setTimeout(() => this.go(), 2500)
+    this.swell!.gain.value = 0
+    this.audio.play().then(() => {
+      this.enter()
+      this.show(true)
+      this.go()
+    }).catch(() => {
+      this.playing = false
+      clearTimeout(this.offer)
+      if (this.wanted && this.release) this.ask()
+    })
   }
 
   private unmute() {
@@ -110,8 +127,8 @@ export class Sound {
 
   private mute() {
     this.wanted = false
-    this.source?.stop()
-    this.source = undefined
+    this.playing = false
+    this.audio.pause()
     this.show(false)
     this.go()
   }
@@ -123,13 +140,9 @@ export class Sound {
       this.release = resolve
       if (!this.wanted || !this.context) return this.go()
       this.play()
-      if (!this.release) return
+      if (!this.release || this.playing) return
       this.context.resume().catch(() => {})
-      this.offer = window.setTimeout(() => {
-        this.show(false)
-        this.button.hidden = true
-        this.choice.hidden = false
-      }, 350)
+      this.offer = window.setTimeout(() => this.ask(), 350)
     })
   }
 }

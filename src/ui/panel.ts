@@ -1,9 +1,10 @@
 import GUI from 'lil-gui'
 import { settings } from '../settings'
 import { compare } from './compare'
+import { music } from './sound'
 import { view } from '../camera'
 
-export function createPanel(refresh: { compare: () => void }, backend: string) {
+export function createPanel(refresh: { compare: () => void; volume: () => void }, backend: string) {
   const gui = new GUI({ title: `Control Panel · ${backend}`, width: 300 })
   const { water } = settings
 
@@ -23,6 +24,9 @@ export function createPanel(refresh: { compare: () => void }, backend: string) {
 
   const look = gui.addFolder('Look')
   look.add(settings.ophelia.texture, 'value', 0, 1, 0.01).name('Painting texture')
+
+  const sound = gui.addFolder('Sound')
+  sound.add(music, 'volume', 0, 1, 0.01).name('Music volume').onChange(refresh.volume)
 
   const camera = gui.addFolder('Camera')
   camera.add(view, 'locked').name('Lock to the painting')

@@ -19,4 +19,9 @@ opens the control panel.
 - `src/ui/intro.ts` holds the opening, with the timings of *Storm over the Black Sea*.
 - `tools/` sculpts the head and the hands from points measured on the painting.
 
+Music: Thomas Tallis, *Spem in alium*, sung by the Oxford Camerata under Jeremy Summerly.
+The recording is not in the repository; the experience looks for it at
+`public/music/spem-in-alium.mp3` and stays silent without it. The point where it enters is
+`ENTRY` in `src/ui/sound.ts`.
+
 Reference image: Google Art Project, public domain. Typeface: Asap, SIL Open Font License.

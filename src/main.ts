@@ -90,7 +90,7 @@ async function start() {
     return
   }
 
-  const panel = createPanel({ compare: refreshCompare }, backend)
+  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume() }, backend)
   const toggle = byId<HTMLButtonElement>('togglePanel')
   const showPanel = (on: boolean) => {
     on ? panel.show() : panel.hide()

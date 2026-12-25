@@ -2,3 +2,6 @@ node_modules
 dist
 *.local
 .DS_Store
+
+# Commercial recording: kept out of the public repository
+public/music/*.mp3

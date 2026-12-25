@@ -1,6 +1,7 @@
 import { Color, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
 import { archTop, atDepth, onWater, pick, pixelSize, toPixel } from '../painting'
 import { curve, random, smooth } from '../random'
+import { bush } from './bush'
 import { irises } from './irises'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { flutter, painted } from './materials'
@@ -12,7 +13,7 @@ const WATERLINE = ([[-900, 640], [-300, 632], [60, 628], [300, 655], [420, 690],
   .map(([x, y]) => onWater(x, y)).map(p => [p.x, p.z] as [number, number]).sort((a, b) => a[0] - b[0])
 export const bankEdge = (x: number) => curve(WATERLINE, x)
 
-const bankHeight = (x: number, z: number) => {
+export const bankHeight = (x: number, z: number) => {
   const d = bankEdge(x) - z
   return d < 0 ? -0.5 * smooth(0, 0.4, -d) : 0.34 * smooth(0, 0.35, d) + 0.2 * smooth(0.2, 1.6, d) + 0.03 * Math.sin(x * 9 + z * 5) * smooth(0, 0.2, d)
 }
@@ -95,45 +96,32 @@ function backdrop() {
 const bump = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => Math.exp(-(((x - cx) / rx) ** 2) - ((y - cy) / ry) ** 2)
 
 /** Lower limit of the leaves at each column of the painting. */
-const SKIRT = [[-1200, 620], [60, 620], [300, 520], [430, 470], [620, 430], [700, 400], [1000, 520], [1050, 660], [1180, 740], [1300, 765], [1450, 775], [1520, 750], [1650, 740], [1780, 640], [1860, 560], [2000, 600], [3200, 640]] as const
+export const SKIRT = [[-1200, 620], [60, 620], [300, 520], [430, 470], [620, 430], [700, 400], [1000, 520], [1050, 660], [1180, 740], [1300, 765], [1450, 775], [1520, 750], [1650, 740], [1780, 640], [1860, 560], [2000, 600], [3200, 640]] as const
 
+/** How far forward the foliage comes: the rose bush on the right bulges over the water, the willow side stays back. */
+export const foliageFront = (px: number, py: number) => -1.95 + 1.05 * bump(px, py, 1330, 480, 330, 420) + 0.85 * bump(px, py, 1850, 420, 500, 420) + 0.5 * bump(px, py, 120, 300, 420, 420)
+
+/** Willow leaves. The rose bush grows in its own module. */
 function leaves() {
   const r = random(11)
-  const broad: Placement[] = [], slender: Placement[] = []
+  const slender: Placement[] = []
   const c = new Color()
-  for (let i = 0; i < 92000; i++) {
-    const px = r.range(-1000, 3000), low = curve(SKIRT, px)
-    const py = r.range(-760, low)
-    // The rose bush on the right bulges over the water; the willow side stays back.
-    const front = -1.95 + 1.05 * bump(px, py, 1330, 480, 330, 420) + 0.85 * bump(px, py, 1850, 420, 500, 420) + 0.5 * bump(px, py, 120, 300, 420, 420)
-    let position = atDepth(px, py, front - 1.5 * r.next() ** 1.7)
-    if (py > 430 && px > 1000) {
-      // The lowest growth hangs over the waterline.
-      const z = bankEdge(position.x) + 0.1 - r.range(0, 0.3) - 0.5 * smooth(560, 430, py) * r.next()
-      if (position.z < z) position = atDepth(px, py, z)
-    }
-    const z = position.z, edge = bankEdge(position.x)
+  for (let i = 0; i < 50000; i++) {
+    const px = r.range(-1000, 1180), py = r.range(-760, curve(SKIRT, px))
+    if (px > 1010 && py > 110) continue
+    const position = atDepth(px, py, foliageFront(px, py) - 1.5 * r.next() ** 1.7), edge = bankEdge(position.x)
     if (position.z < edge - 0.12 && position.y < bankHeight(position.x, position.z)) continue
     if (position.z >= edge && position.y < 0.01) continue
     pick(px, py, c)
     if (py < archTop(px)) c.multiplyScalar(0.9)
-    const luma = c.r * 0.3 + c.g * 0.6 + c.b * 0.1
-    if (luma > 0.55 && px > 1000) continue
-    c.multiplyScalar(r.range(0.8, 1.28))
-    const willow = px < 1010 || (px < 1180 && py < 110)
-    const size = pixelSize(position) * (willow ? r.range(20, 46) : r.range(10, 29)) * (1 + 0.5 * smooth(-1.6, -3.2, z))
-    const spin = willow ? r.range(-2.7, 2.7) : r.range(0, 6.28)
-    ;(willow ? slender : broad).push({
+    slender.push({
       position,
-      rotation: new Quaternion().setFromEuler(new Euler(r.spread(0.9), r.spread(1), spin, 'YXZ')),
-      scale: size,
-      color: c.clone()
+      rotation: new Quaternion().setFromEuler(new Euler(r.spread(0.9), r.spread(1), r.range(-2.7, 2.7), 'YXZ')),
+      scale: pixelSize(position) * r.range(20, 46) * (1 + 0.5 * smooth(-1.6, -3.2, position.z)),
+      color: c.multiplyScalar(r.range(0.8, 1.28)).clone()
     })
   }
-  const move = painted({ position: flutter(0.014, 0.4), contrast: 0.28 })
-  const group = new Group()
-  group.add(instances(leaf(0.55, 0.42, 0.16), move, broad), instances(leaf(0.2, 0.4, 0.14), move, slender))
-  return group
+  return instances(leaf(0.2, 0.4, 0.14), painted({ position: flutter(0.014, 0.4), contrast: 0.28 }), slender)
 }
 
 type Stroke = [z: number, radius: number, taper: number, ...points: [number, number][]]
@@ -190,7 +178,7 @@ function boughs() {
 
 export function banks() {
   const group = new Group()
-  const parts = { backdrop: above(backdrop()), ground: halfSunk(ground()), fringe: halfSunk(fringe()), boughs: halfSunk(boughs()), leaves: above(leaves()), irises: halfSunk(irises()) }
+  const parts = { backdrop: above(backdrop()), ground: halfSunk(ground()), fringe: halfSunk(fringe()), boughs: halfSunk(boughs()), leaves: above(leaves()), bush: above(bush()), irises: halfSunk(irises()) }
   for (const [name, part] of Object.entries(parts)) {
     part.name = name
     group.add(part)

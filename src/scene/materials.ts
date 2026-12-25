@@ -82,16 +82,25 @@ export function swell(p: N = positionLocal): N {
   return p.add(vec3(0, lift, drag).mul(life).mul(settings.ophelia.float))
 }
 
+/** A slow gust that crosses the bank: its strength at a point, and how far it carries a branch there. */
+function gust(at: N, strength: number) {
+  const force: N = sin(time.mul(0.6).sub(at.x.mul(1.1)).add(at.y.mul(0.6))).mul(0.5).add(0.5)
+  const branch: N = sin(time.mul(1.15).add(at.x.mul(1.7)).add(at.z.mul(2.1))).mul(force.mul(0.8).add(0.3)).mul(strength).mul(smoothstep(-0.1, 0.5, at.y))
+  return { force, carried: vec3(branch, branch.mul(0.25), branch.mul(0.4)) as N }
+}
+
+/** Wind on branches and stems: they follow the leaves that they carry. */
+export const breeze = (strength: number): N => positionLocal.add(gust(positionLocal, strength).carried.mul(wind).mul(life))
+
 /**
- * Wind on leaves and flowers placed with `instances`. A slow gust crosses the bank and moves
- * whole branches together, while each leaf turns around its own stem with its own rhythm.
+ * Wind on leaves and flowers placed with `instances`. The gust moves whole branches
+ * together, while each leaf turns around its own stem with its own rhythm.
  */
 export function flutter(strength: number, turn = 0.3): N {
   const root: N = attribute('root', 'vec4'), phase = root.w.mul(6.283), own = positionLocal.sub(root.xyz)
-  const gust = sin(time.mul(0.6).sub(root.x.mul(1.1)).add(root.y.mul(0.6))).mul(0.5).add(0.5)
-  const branch = sin(time.mul(1.15).add(root.x.mul(1.7)).add(root.z.mul(2.1))).mul(gust.mul(0.8).add(0.3)).mul(strength)
-  const twist = vec3(sin(time.mul(1.9).add(phase)), sin(time.mul(1.3).add(phase.mul(3))).mul(0.6), sin(time.mul(2.4).add(phase.mul(5)))).mul(gust.mul(0.8).add(0.25)).mul(turn)
-  return positionLocal.add(vec3(branch, branch.mul(0.25), branch.mul(0.4)).add(cross(twist, own)).mul(wind).mul(life))
+  const { force, carried } = gust(root, strength)
+  const twist = vec3(sin(time.mul(1.9).add(phase)), sin(time.mul(1.3).add(phase.mul(3))).mul(0.6), sin(time.mul(2.4).add(phase.mul(5)))).mul(force.mul(0.8).add(0.25)).mul(turn)
+  return positionLocal.add(carried.add(cross(twist, own)).mul(wind).mul(life))
 }
 
 /** Sway for anything that grows; `reach` limits it near the roots. */

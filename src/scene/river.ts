@@ -181,6 +181,8 @@ export function above(object: Object3D) {
   object.traverse(o => {
     if (!(o instanceof Mesh)) return
     o.material.transparent = true
+    // They write depth like solid things: drawing back and front apart would only double the work.
+    o.material.forceSinglePass = true
     // Things with a melted rim go last, over what shows through it.
     o.renderOrder = SURFACE + 10 + (o.renderOrder > 0 ? 1 : 0)
   })

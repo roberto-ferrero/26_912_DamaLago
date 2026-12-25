@@ -1,12 +1,14 @@
-import { Color, Euler, Group, Mesh, Quaternion } from 'three/webgpu'
+import { Color, Euler, Group, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three/webgpu'
 import { positionLocal, sin, vec3 } from 'three/tsl'
 import { settings } from '../settings'
 import { atDepth, onWater, pick, pixelSize } from '../painting'
 import { random } from '../random'
+import { bankHeight } from './banks'
+import { LOOSESTRIFE, loosestrifeDepth, roseHeads } from './bush'
 import { onCloth } from './torso'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { above } from './river'
-import { flutter, painted, swell, type N } from './materials'
+import { breeze, flutter, painted, swell, type N } from './materials'
 
 /** Open flower facing +z, 1 unit across, with a coloured heart. */
 function flower(petals: number, heart: string, cup = 0.18) {
@@ -39,11 +41,7 @@ function flower(petals: number, heart: string, cup = 0.18) {
   return merge(parts)
 }
 
-const ROSES: [number, number][] = [
-  [1411, 40], [1343, 107], [1355, 137], [1306, 142], [1397, 132], [1418, 130], [1272, 160], [1222, 163], [1196, 170], [1221, 188], [1240, 197], [1270, 188], [1319, 205], [1370, 218], [1470, 188], [1498, 200], [1169, 204], [1322, 234], [1305, 266], [1324, 264], [1368, 270], [1408, 264], [1426, 240], [1453, 270], [1504, 240], [1187, 262], [1205, 287], [1226, 305], [1244, 302], [1251, 328], [1113, 348], [1299, 374], [1210, 383], [1110, 392], [1137, 394], [1156, 388], [1251, 422], [1203, 432], [1419, 439], [1272, 470], [1106, 506], [1126, 519], [1269, 515], [1050, 560], [1243, 547], [1421, 560], [1183, 629], [1314, 676], [1197, 695], [1293, 716], [1331, 725], [1376, 722], [1378, 740], [1299, 703]
-]
 const CROWFOOT: [number, number][] = [[675, 1217], [672, 1224], [858, 1248], [918, 1246], [984, 1243], [943, 1264], [883, 1281], [1026, 1251], [1001, 1291], [1038, 1285], [1070, 1329], [1092, 1328], [1130, 1318], [1130, 1334], [1066, 1355], [1259, 1326], [1213, 1358], [200, 1291], [362, 1352], [757, 1358]]
-const LOOSESTRIFE: [number, number, number][] = [[1928, 215, 70], [1944, 262, 60], [1982, 240, 55], [1966, 300, 45], [1868, 252, 38], [1950, 445, 30], [1994, 380, 40], [2070, 250, 70], [2140, 320, 60], [2230, 230, 80]]
 
 /** Flowers around Ophelia: pixel, size in px, colour, petals. */
 const FLOATING: [number, number, number, string, number][] = [
@@ -65,14 +63,7 @@ const STEMS: [number, number][][] = [
 export function flowers() {
   const r = random(29), group = new Group()
   const facing = (tilt: number, spread: number) => new Quaternion().setFromEuler(new Euler(tilt + r.spread(spread), r.spread(spread), r.range(0, 6.3), 'YXZ'))
-  const roses: Placement[] = ROSES.map(([x, y]) => {
-    const position = atDepth(x, y, -0.86 + 0.1 * r.next() - 0.55 * Math.min(1, Math.abs(x - 1330) / 420) ** 2)
-    return { position, rotation: facing(-0.1, 0.8), scale: pixelSize(position) * r.range(21, 30), color: new Color('#e6d5c6').multiplyScalar(r.range(0.88, 1.08)) }
-  })
-  for (let i = 0; i < 26; i++) {
-    const position = atDepth(r.range(1100, 1560), r.range(-420, 0), -1.0)
-    roses.push({ position, rotation: facing(0, 0.9), scale: pixelSize(position) * 24, color: new Color('#ddcbbb') })
-  }
+  const roses = roseHeads().map((position): Placement => ({ position, rotation: facing(-0.1, 0.8), scale: pixelSize(position) * r.range(21, 30), color: new Color('#e6d5c6').multiplyScalar(r.range(0.88, 1.08)) }))
   group.add(instances(flower(5, '#c09a3c'), petal(flutter(0.014, 0.25)), roses))
 
   const bob = positionLocal.add(vec3(0, sin(settings.time.mul(1.1).add(positionLocal.x.mul(4))).mul(0.003).mul(settings.life), 0))
@@ -117,11 +108,17 @@ export function flowers() {
 
   const spikes: Placement[] = []
   for (const [x, y, length] of LOOSESTRIFE) for (let i = 0; i < length * 0.9; i++) {
-    const t = r.next(), position = atDepth(x + r.spread(9 * (0.4 + t)) + t * 6, y + t * length, -0.95 + r.spread(0.03))
+    const t = r.next(), position = atDepth(x + r.spread(9 * (0.4 + t)) + t * 6, y + t * length, loosestrifeDepth(x, y) + r.spread(0.02))
     spikes.push({ position, rotation: facing(0, 1), scale: pixelSize(position) * r.range(8, 13), color: new Color('#a4588f').multiplyScalar(r.range(0.75, 1.25)) })
+  }
+  // Forget-me-nots stand on thin stems that rise from the bank.
+  const shoots: BufferGeometry[] = [], shoot = (top: Vector3) => {
+    const x = top.x + r.spread(0.03), z = top.z - 0.02, foot = new Vector3(x, Math.min(top.y - 0.01, Math.max(0, bankHeight(x, z))), z)
+    shoots.push(tube(path([foot, foot.clone().lerp(top, 0.6).add(new Vector3(r.spread(0.01), 0, 0)), top], 5), t => 0.0011 - 0.0005 * t, () => new Color('#56702f').multiplyScalar(r.range(0.25, 0.6)), 3))
   }
   for (let i = 0; i < 90; i++) {
     const position = atDepth(r.range(1845, 2150), r.range(622, 735), -0.62 + r.spread(0.08))
+    shoot(position)
     spikes.push({ position, rotation: facing(-0.2, 0.7), scale: pixelSize(position) * r.range(7, 11), color: new Color('#8f9ccb').multiplyScalar(r.range(0.85, 1.15)) })
   }
   group.add(instances(flower(5, '#cfc06a'), petal(flutter(0.018, 0.2)), spikes))
@@ -141,8 +138,11 @@ export function flowers() {
   }
   for (let i = 0; i < 520; i++) {
     const x = r.range(1820, 2300), y = r.range(625, 750), position = atDepth(x, y, -0.68 + r.spread(0.1))
+    if (i % 4 === 0) shoot(position)
     greens.push({ position, rotation: facing(0, 0.8), scale: pixelSize(position) * r.range(26, 46), color: pick(x, y, c).lerp(new Color('#3f6b2c'), 0.35).multiplyScalar(r.range(0.8, 1.2)).clone() })
   }
-  group.add(instances(leaf(0.27, 0.5, 0.12), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), greens), instances(leaf(0.27, 0.5, 0.12), painted({ position: swell(), contrast: 0.3 }), sprigs))
+  const stem = painted({ position: breeze(0.012), contrast: 0.3 })
+  stem.vertexColors = true
+  group.add(new Mesh(merge(shoots), stem), instances(leaf(0.27, 0.5, 0.12), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), greens), instances(leaf(0.27, 0.5, 0.12), painted({ position: swell(), contrast: 0.3 }), sprigs))
   return above(group)
 }

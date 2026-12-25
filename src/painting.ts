@@ -56,6 +56,30 @@ export function toPixel(p: Vector3) {
   return { x: PAINTING.width / 2 + (FOCAL * p.x) / depth, y: PAINTING.height / 2 - (FOCAL * (dy * cos - dz * sin)) / depth, depth }
 }
 
+export type Outline = [x: number, y: number][]
+
+export const inside = (outline: Outline, x: number, y: number) => {
+  let hit = false
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [xi, yi] = outline[i], [xj, yj] = outline[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
+  }
+  return hit
+}
+
+/** Nearest pixel inside an outline. */
+export function clampTo(outline: Outline, x: number, y: number): [number, number] {
+  if (inside(outline, x, y)) return [x, y]
+  let best: [number, number] = [x, y], least = Infinity
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [ax, ay] = outline[j], [bx, by] = outline[i], dx = bx - ax, dy = by - ay
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    const px = ax + dx * t, py = ay + dy * t, d = (px - x) ** 2 + (py - y) ** 2
+    if (d < least) { least = d; best = [px, py] }
+  }
+  return best
+}
+
 /** Metres covered by one pixel at a world point. */
 export const pixelSize = (p: Vector3) => toPixel(p).depth / FOCAL
 

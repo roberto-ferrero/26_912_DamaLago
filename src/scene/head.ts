@@ -2,7 +2,7 @@ import { Color, Float32BufferAttribute, Mesh, Vector3, type BufferGeometry } fro
 import { attribute, positionLocal, sin, vec3 } from 'three/tsl'
 import data from '../assets/head.json'
 import shapes from '../assets/hands.json'
-import { atRange, onWater, pick, pixelSize, REST, toPixel } from '../painting'
+import { atRange, clampTo, inside, onWater, pick, pixelSize, REST, toPixel, type Outline } from '../painting'
 import { random, smooth } from '../random'
 import { settings } from '../settings'
 import { build, merge, path, tube } from './geometry'
@@ -34,6 +34,24 @@ export function coverage(g: BufferGeometry, skin = false, from = 0.1, to = 0.38)
   return out
 }
 
+/** Where the skin gives way to the hair, and the silhouettes of neck and right hand, in painting pixels. */
+const HAIRLINE: Outline = [[502, 773], [478, 776], [455, 784], [441, 800], [435, 822], [440, 842], [452, 862], [476, 873], [494, 876]]
+const CROWN: Outline = [[506, 770], [478, 768], [446, 776], [426, 798], [418, 826], [421, 852], [434, 872], [462, 884], [490, 886]]
+const SCALP: Outline = [...HAIRLINE, [494, 940], [360, 940], [360, 720], [502, 720]]
+const NECK: Outline = [[530, 800], [596, 822], [612, 832], [640, 840], [662, 836], [664, 846], [640, 858], [618, 868], [600, 880], [584, 890], [540, 880], [515, 868]]
+const RIGHT_HAND: Outline = [[646, 996], [648, 976], [657, 958], [667, 953], [677, 959], [690, 958], [702, 964], [722, 966], [744, 974], [752, 988], [750, 998], [730, 1008], [706, 1014], [684, 1015], [662, 1010]]
+
+/** Pulls whatever sticks out of a painted silhouette back to its edge, at the same distance. */
+function trimmed(g: BufferGeometry, outline: Outline) {
+  const p = g.getAttribute('position'), v = new Vector3()
+  for (let i = 0; i < p.count; i++) {
+    const q = toPixel(v.fromBufferAttribute(p, i)), [x, y] = clampTo(outline, q.x, q.y)
+    v.copy(atRange(x, y, q.depth))
+    p.setXYZ(i, v.x, v.y, v.z)
+  }
+  return g
+}
+
 /** The sculpted head: rings of radii around the axis of the face. */
 export function headGeometry() {
   const radius = new Uint16Array(bytes(data.radius).buffer), tint = bytes(data.colour)
@@ -50,8 +68,10 @@ export function headGeometry() {
     d.addScaledVector(right, Math.sin(a) * Math.cos(b) * r).addScaledVector(up, Math.sin(a) * Math.sin(b) * r).addScaledVector(forward, Math.cos(a) * r)
     const w = place(d.x, d.y, d.z)
     position.push(w.x, w.y, w.z)
-    share.push(smooth(-0.05, 0.16, w.clone().sub(core).normalize().dot(look)))
+    const facing = w.clone().sub(core).normalize().dot(look), q = toPixel(w)
+    share.push(smooth(-0.05, 0.16, facing))
     c.setRGB(tint[k * 3] / 255, tint[k * 3 + 1] / 255, tint[k * 3 + 2] / 255, 'srgb')
+    if (facing < -0.02 || inside(SCALP, q.x, q.y)) c.set('#3a2010')
     colors.push(c.r, c.g, c.b)
     if (j < rings) {
       const next = j * sides + ((i + 1) % sides)
@@ -75,7 +95,8 @@ export function handGeometry(side: 'left' | 'right', skin: Color) {
     position.push(w.x, w.y, w.z)
     colors.push(skin.r, skin.g, skin.b)
   }
-  return build(position, Array.from(new Uint16Array(bytes(index).buffer)), colors)
+  const g = build(position, Array.from(new Uint16Array(bytes(index).buffer)), colors)
+  return side === 'right' ? trimmed(g, RIGHT_HAND) : g
 }
 
 export function neckGeometry(skin: Color) {
@@ -83,7 +104,50 @@ export function neckGeometry(skin: Color) {
   const line = path(([[548, 838, 34], [580, 850, 30], [612, 866, 28], [650, 880, 30]] as const).map(([x, y, z]) => place(x, y, z)), 24)
   const radii = [44, 41, 41, 46]
   const at = (t: number) => { const f = t * 3, k = Math.min(2, Math.floor(f)); return radii[k] + (radii[k + 1] - radii[k]) * (f - k) }
-  return tube(line, t => at(t) * UNIT, () => skin, 40)
+  return trimmed(tube(line, t => at(t) * UNIT, () => skin, 40), NECK)
+}
+
+/** Hair combed back from the hairline, lying on the head. */
+export function scalp(head: BufferGeometry) {
+  const r = random(71), parts: BufferGeometry[] = [], c = new Color(), v = new Vector3()
+  const front: { x: number; y: number; depth: number }[] = [], p = head.getAttribute('position'), n = head.getAttribute('normal')
+  const eye = new Vector3(0, REST.height, REST.distance), m = new Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    if (m.fromBufferAttribute(n, i).dot(eye.clone().sub(v)) < 0) continue
+    const q = toPixel(v)
+    if (q.x < 520) front.push(q)
+  }
+  /** Point over the skin seen at a pixel: the depth of the nearest points of the head. */
+  const over = (x: number, y: number, lift: number) => {
+    let sum = 0, weight = 0
+    for (const q of front) {
+      const w = 1 / ((q.x - x) ** 2 + (q.y - y) ** 2 + 0.5) ** 2
+      sum += q.depth * w
+      weight += w
+    }
+    return atRange(x, y, sum / weight - lift)
+  }
+  const along = (line: Outline, t: number): [number, number] => {
+    const f = Math.max(0, Math.min(0.9999, t)) * (line.length - 1), k = Math.floor(f), s = f - k
+    return [line[k][0] + (line[k + 1][0] - line[k][0]) * s, line[k][1] + (line[k + 1][1] - line[k][1]) * s]
+  }
+  for (let i = 0; i < 620; i++) {
+    const u = r.range(-0.03, 1), sweep = r.range(0.1, 0.3), start = r.range(-0.12, 0.5), rise = r.range(0.75, 1.12)
+    const points = [0, 0.25, 0.5, 0.75, 1].map(t => {
+      const s = u + sweep * t, a = along(HAIRLINE, s), b = along(CROWN, s), k = start + (rise - start) * Math.sin(t * 1.5)
+      return over(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 0.0008 + 0.0025 * r.next())
+    })
+    const base = r.range(0.35, 0.95) * pixelSize(points[0]), tone = r.range(0.7, 1.25)
+    parts.push(tube(path(points, 14), t => base * Math.min(1, 0.15 + 4 * t) * (1 - 0.7 * t), q => {
+      const at = toPixel(q)
+      pick(at.x, at.y, c)
+      // Skin colours do not belong in the hair.
+      if (c.r > 0.32) c.set('#5a3216')
+      return c.lerp(new Color('#4a2912'), 0.35).multiplyScalar(tone)
+    }, 4))
+  }
+  return new Mesh(merge(parts), wet(attribute('color', 'vec3') as N))
 }
 
 type Lock = [x: number, y: number][]
@@ -103,12 +167,12 @@ const LOCKS: Lock[] = [
 
 export function hair() {
   const r = random(51), parts: BufferGeometry[] = [], c = new Color(), own = new Color()
-  for (const lock of LOCKS) for (let i = 0; i < 70; i++) {
-    const shift = r.spread(16), rise = r.range(-0.03, 0.006), z = r.spread(9), end = r.range(0.7, 1.05)
-    const points = lock.map(([x, y], k) => onWater(x + r.spread(5) + shift * 0.5 + (k / 4) * r.spread(18), y + shift * 0.7 + z * (k / 4), k ? rise * (0.4 + 0.3 * k) : 0.012))
+  for (const lock of LOCKS) for (let i = 0; i < 110; i++) {
+    const shift = r.spread(16), rise = r.range(-0.03, 0.006), z = r.spread(9), end = r.range(0.35, 1.05), sway = r.spread(7), curl = r.range(0, 6)
+    const points = lock.map(([x, y], k) => onWater(x + r.spread(9) + shift * 0.5 + (k / 4) * r.spread(18), y + shift * 0.7 + z * (k / 4) + sway * Math.sin(k * 1.7 + curl), k ? rise * (0.4 + 0.3 * k) : -0.004))
     const line = path(points, 22).slice(0, Math.max(6, Math.round(22 * end)))
     const base = r.range(0.6, 1.5) * pixelSize(points[0]), tone = r.range(0.6, 1.35)
-    parts.push(tube(line, t => base * (1 - 0.8 * t), (p, t) => {
+    parts.push(tube(line, t => base * Math.min(1, 0.1 + 6 * t) * (1 - 0.92 * t), (p, t) => {
       const q = toPixel(p)
       pick(q.x, q.y, c)
       const brown = c.r > c.g * 1.25 && c.r < 0.3

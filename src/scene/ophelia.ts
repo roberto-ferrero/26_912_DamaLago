@@ -1,11 +1,11 @@
 import { Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, Texture, Vector3, type BufferGeometry } from 'three/webgpu'
 import { attribute, cos, mix, normalWorld, positionLocal, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
 import { settings } from '../settings'
-import { PAINTING, archTop, image, onWater, toPixel } from '../painting'
+import { PAINTING, archTop, image, onWater, pick, toPixel } from '../painting'
 import { smooth } from '../random'
 import { build, path } from './geometry'
 import { embroideryTexture } from './embroidery'
-import { coverage, hair, handGeometry, headGeometry, neckGeometry } from './head'
+import { coverage, hair, handGeometry, headGeometry, neckGeometry, scalp } from './head'
 import { halfSunk } from './river'
 import { light, noise, wet, type N } from './materials'
 
@@ -68,6 +68,7 @@ function cloth(outline: [number, number][], centre: [number, number], height: (s
 
 const SKIRT: [number, number][] = [[905, 1050], [900, 1020], [950, 955], [1010, 885], [1090, 842], [1210, 822], [1400, 826], [1560, 845], [1700, 890], [1800, 945], [1888, 1030], [1890, 1085], [1810, 1112], [1735, 1125], [1745, 1160], [1680, 1172], [1560, 1148], [1440, 1110], [1250, 1085], [1080, 1080], [960, 1068]]
 const VEIL: [number, number][] = [[1420, 840], [1560, 826], [1720, 850], [1880, 872], [1985, 905], [2030, 980], [2000, 1070], [1910, 1118], [1800, 1140], [1600, 1130], [1450, 1080]]
+const HAIR: [number, number][] = [[380, 800], [440, 768], [520, 748], [660, 742], [800, 750], [910, 790], [960, 850], [930, 900], [800, 940], [690, 985], [580, 1010], [470, 1000], [395, 965], [370, 890]]
 const BODICE: [number, number][] = [[562, 925], [588, 872], [640, 835], [705, 816], [785, 820], [822, 846], [850, 885], [960, 905], [1000, 950], [940, 1000], [860, 1000], [740, 965], [640, 962], [580, 948]]
 
 /** Silver-gold scrolls stitched on the cloth, inside an area given in painting pixels. */
@@ -122,15 +123,24 @@ export function ophelia3d() {
   const veiled = dissolved(veil, textured(drifting), 1)
 
   const skin = new Color('#d2a981'), hand = new Color('#c4915f')
+  const head = headGeometry()
   group.add(
-    new Mesh(project(headGeometry()), textured(undefined, 0.42)),
+    new Mesh(project(head), textured(undefined, 0.42)),
+    scalp(head),
     new Mesh(project(neckGeometry(skin), true), textured()),
     forearm(project(handGeometry('left', hand), true)),
     forearm(project(handGeometry('right', hand), true)),
     hair()
   )
+  // Dark mass of hair just under the surface, which holds the loose locks together.
+  const mass = cloth(HAIR, [610, 870], (_, x, y) => -0.016 + 0.004 * Math.sin(x * 0.05 + y * 0.11), new Color('#22120a'), 0.5)
+  const share = mass.getAttribute('coverage'), at = mass.getAttribute('uv'), c = new Color()
+  for (let i = 0; i < share.count; i++) {
+    pick(at.getX(i) * PAINTING.width, (1 - at.getY(i)) * PAINTING.height, c)
+    share.setX(i, share.getX(i) * smooth(0.16, 0.07, c.r))
+  }
   const all = new Group()
-  all.add(veiled, halfSunk(group))
+  all.add(veiled, dissolved(mass, textured(drifting), 1), halfSunk(group))
   all.name = 'ophelia'
   return all
 }

@@ -34,6 +34,7 @@ async function start() {
   scene.add(rig.root)
   await intro.step(2)
   scene.add(banks())
+  const irises = scene.getObjectByName('irises')!
   await intro.step(3)
   scene.add(river())
   await intro.step(4)
@@ -56,6 +57,8 @@ async function start() {
 
   const animate = (time: number) => {
     settings.time.value = time
+    // They give way to the left, or they would hide the face.
+    irises.position.x = 0.0125 * Math.min(0, rig.yaw)
     const float = settings.life.value * settings.ophelia.float.value
     drifters.update(time)
     ophelia.position.y = 0.006 * float * Math.sin(time * 0.9)
@@ -71,8 +74,8 @@ async function start() {
     Object.assign(window, {
       still: async (time = 0, yaw = 0, pitch = 0, life = 1) => {
         settings.life.value = life
-        animate(time)
         rig.set(yaw, pitch)
+        animate(time)
         const zoom = (window as unknown as { zoom?: [number, number, number] }).zoom
         if (zoom) {
           const [x, y, w] = zoom
@@ -120,8 +123,8 @@ async function start() {
     // The scene stands still behind the painting until it starts to wake up.
     if (opening() && !dirty && settings.life.value === 0) return
     dirty = false
-    animate(clock)
     rig.step(delta)
+    animate(clock)
     renderer.render(scene, rig.camera)
     if (first) {
       first = false

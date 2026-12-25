@@ -2,7 +2,7 @@ import { Color, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, 
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attribute, cameraPosition, max, mix, normalWorld, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, texture, vec2, vec3, viewportSharedTexture } from 'three/tsl'
 import { settings } from '../settings'
-import { onWater, pick, pixelSize } from '../painting'
+import { inside, onWater, pick, pixelSize } from '../painting'
 import { random } from '../random'
 import { build, instances, leaf, type Placement } from './geometry'
 import { drift, light, noise, wet, type N } from './materials'
@@ -11,6 +11,7 @@ import { bankEdge } from './banks'
 const { time, life, water } = settings
 const SURFACE = 10
 
+const cheek = onWater(505, 925)
 /** The surface itself: refraction, reflection and the pattern that shows the current. */
 function surface() {
   const p = positionWorld.xz
@@ -26,12 +27,14 @@ function surface() {
   mirror.uvNode = mirror.uvNode!.add(slope.mul(vec2(0.05, 0.12)))
 
   const fresnel = pow(max(normal.dot(view), 0).oneMinus(), 4).mul(1.15).add(0.03).mul(water.reflection).clamp(0, 1)
+  // The hair shades the water beside her cheek, which would otherwise mirror the face.
+  const shaded = smoothstep(0.1, 0.3, p.sub(vec2(cheek.x, cheek.z)).length()).mul(0.9).add(0.1)
   const glint = pow(max(reflect(view.negate(), normal).dot(light), 0), 90).mul(water.glints)
   const lines = texture(noise, p.mul(vec2(0.5, 0.55)).add(slope.mul(0.06)).sub(vec2(drift.mul(0.5), 0))).a
   const streaks = smoothstep(0.48, 0.85, lines).mul(smoothstep(0.36, 0.66, b.b)).mul(water.glints).mul(life.mul(0.14).add(0.06))
 
   const material = new MeshBasicNodeMaterial({ transparent: true })
-  material.colorNode = mix((behind as N).rgb, (mirror as N).rgb, fresnel).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
+  material.colorNode = mix((behind as N).rgb, (mirror as N).rgb, fresnel.mul(shaded)).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
   const mesh = new Mesh(new PlaneGeometry(14, 7), material)
   mesh.rotation.x = -Math.PI / 2
   mesh.position.z = -0.2
@@ -100,14 +103,6 @@ const WEED: [number, number][][] = [
   [[1490, 790], [1620, 778], [1800, 772], [2100, 790], [2400, 800], [2400, 880], [2000, 868], [1820, 850], [1640, 822]],
   [[-300, 640], [60, 625], [300, 640], [640, 628], [860, 668], [1090, 690], [1080, 702], [640, 700], [200, 705], [-300, 700]]
 ]
-export const inside = (poly: [number, number][], x: number, y: number) => {
-  let hit = false
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
-  }
-  return hit
-}
 
 function weed() {
   const r = random(33)

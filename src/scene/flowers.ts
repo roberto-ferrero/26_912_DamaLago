@@ -9,15 +9,15 @@ import { painted, sway, type N } from './materials'
 
 /** Open flower facing +z, 1 unit across, with a coloured heart. */
 function flower(petals: number, heart: string, cup = 0.18) {
-  const parts = [], half = Math.min(0.21, 0.5 * Math.sin(Math.PI / petals) * 1.12), steps = 7
+  const parts = [], half = Math.min(petals === 4 ? 0.33 : 0.21, 0.5 * Math.sin(Math.PI / petals) * 1.12), steps = 7
   for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), lift = (i % 2) * 0.012
+    const a = (i / petals) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), lift = (i % 2) * 0.012, ragged = 1 + 0.09 * Math.sin(i * 2.4 + petals)
     const position: number[] = [], tone: number[] = [], index: number[] = []
     for (let j = 0; j <= steps; j++) {
       const t = j / steps, w = half * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, 0.06 + 0.94 * t ** 0.8)))) * (j === steps ? 0.45 : 1)
-      const y = 0.03 + 0.47 * t - (j === steps ? 0.012 : 0), shade = 0.62 + 0.4 * t
+      const y = (0.03 + 0.47 * t - (j === steps ? 0.012 : 0)) * ragged, shade = 0.5 + 0.55 * t ** 0.8
       for (const side of [-1, 0, 1]) {
-        const x = side * w, z = cup * t * t + lift + (side ? 0.03 * t : 0)
+        const x = side * w, z = cup * t * t + lift + (side ? 0.05 * t * side * Math.sin(i * 1.7 + 1) + 0.03 * t : 0)
         position.push(x * c - y * s, x * s + y * c, z)
         tone.push(shade * (side ? 1.03 : 0.92), shade * (side ? 1.03 : 0.92), shade * (side ? 1.03 : 0.92))
       }
@@ -46,7 +46,7 @@ const LOOSESTRIFE: [number, number, number][] = [[1928, 215, 70], [1944, 262, 60
 
 /** Flowers around Ophelia: pixel, size in px, colour, petals. */
 const FLOATING: [number, number, number, string, number][] = [
-  [820, 1012, 52, '#c2281c', 4], [806, 884, 20, '#8b3464', 5], [815, 906, 18, '#d3502c', 5], [832, 910, 18, '#cf4526', 5], [850, 1016, 18, '#efe9d8', 9], [883, 1018, 22, '#efe9d8', 9], [625, 995, 30, '#dfa81a', 5], [752, 1014, 20, '#dda51c', 5], [718, 957, 20, '#d8b428', 5], [742, 958, 24, '#6a5fae', 6], [760, 962, 28, '#6f62b8', 6], [896, 990, 30, '#3a4bb2', 6], [606, 962, 26, '#a7688c', 7], [578, 980, 20, '#ad3423', 5], [568, 1006, 20, '#d9c4cf', 9], [508, 1008, 16, '#d8d1ad', 5], [530, 1010, 16, '#d8d1ad', 5], [813, 992, 24, '#d9a4ae', 5], [1064, 948, 18, '#d8ac24', 5], [1022, 954, 22, '#7d77c4', 6], [1006, 974, 14, '#a8202a', 5], [1302, 997, 42, '#5b3a82', 5], [1386, 1018, 18, '#6c78bf', 5], [1408, 1054, 28, '#e0a91a', 5], [1481, 1132, 40, '#d59a9a', 8], [1555, 797, 22, '#b9341a', 5], [1512, 794, 14, '#d9b3a3', 5], [1628, 802, 22, '#a35a75', 7], [1855, 1168, 26, '#b98a9b', 7], [1822, 1184, 18, '#b9b08c', 7], [1772, 1192, 20, '#76294c', 6], [1950, 1206, 22, '#6b3a6b', 6], [482, 888, 18, '#c46a5c', 6]
+  [820, 1012, 52, '#c2281c', 4], [806, 884, 20, '#8b3464', 5], [815, 906, 18, '#d3502c', 5], [832, 910, 18, '#cf4526', 5], [850, 1016, 18, '#efe9d8', 13], [883, 1018, 22, '#efe9d8', 13], [625, 995, 30, '#dfa81a', 5], [752, 1014, 20, '#dda51c', 5], [718, 957, 20, '#d8b428', 5], [742, 958, 24, '#6a5fae', 6], [760, 962, 28, '#6f62b8', 6], [896, 990, 30, '#3a4bb2', 11], [606, 962, 26, '#a7688c', 7], [578, 980, 20, '#ad3423', 5], [568, 1006, 20, '#d9c4cf', 9], [508, 1008, 16, '#d8d1ad', 5], [530, 1010, 16, '#d8d1ad', 5], [813, 992, 24, '#d9a4ae', 5], [1064, 948, 18, '#d8ac24', 5], [1022, 954, 22, '#7d77c4', 6], [1006, 974, 14, '#a8202a', 5], [1302, 997, 42, '#5b3a82', 5], [1386, 1018, 18, '#6c78bf', 5], [1408, 1054, 28, '#e0a91a', 5], [1481, 1132, 40, '#d59a9a', 8], [1555, 797, 22, '#b9341a', 5], [1512, 794, 14, '#d9b3a3', 5], [1628, 802, 22, '#a35a75', 7], [1855, 1168, 26, '#b98a9b', 7], [1822, 1184, 18, '#b9b08c', 7], [1772, 1192, 20, '#76294c', 6], [1950, 1206, 22, '#6b3a6b', 6], [482, 888, 18, '#c46a5c', 6]
 ]
 
 const petal = (position: N) => {
@@ -87,11 +87,16 @@ export function flowers() {
   group.add(instances(flower(5, '#d1a92c', 0.1), float, small))
 
   for (const petals of new Set(FLOATING.map(f => f[4]))) {
-    const list = FLOATING.filter(f => f[4] === petals).map(([x, y, size, tone]): Placement => {
-      const position = onWater(x, y, 0.014)
-      return { position, rotation: facing(-0.75, 0.75), scale: pixelSize(position) * size * r.range(0.85, 1.1), color: new Color(tone) }
+    // Millais painted small bunches: each flower brings a few lesser ones, except the poppy.
+    const bunch = FLOATING.filter(f => f[4] === petals).flatMap(([x, y, size, tone]) => [
+      [x, y, size, tone] as const,
+      ...Array.from({ length: petals === 4 || petals === 13 ? 0 : 3 }, () => [x + r.spread(size * 0.8), y + r.spread(size * 0.4), size * r.range(0.4, 0.75), tone] as const)
+    ])
+    const list = bunch.map(([x, y, size, tone]): Placement => {
+      const position = onWater(x, y, 0.012 + 0.008 * r.next())
+      return { position, rotation: facing(-0.75, 0.75), scale: pixelSize(position) * size * r.range(0.85, 1.1), color: new Color(tone).multiplyScalar(r.range(0.62, 1.02)) }
     })
-    group.add(instances(flower(petals, petals === 4 ? '#1c1418' : '#c79a2a', petals === 4 ? 0.42 : 0.3), float, list))
+    group.add(instances(flower(petals, petals === 4 ? '#1c1418' : '#c79a2a', petals === 4 ? 0.26 : 0.3), float, list))
   }
 
   // Garland of violets at the collar.

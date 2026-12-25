@@ -237,7 +237,8 @@ function irises() {
 }
 
 export function banks() {
-  const group = new Group()
-  group.add(above(backdrop()), halfSunk(ground()), halfSunk(fringe()), halfSunk(boughs()), above(leaves()), halfSunk(irises()))
+  const group = new Group(), foreground = halfSunk(irises())
+  foreground.name = 'irises'
+  group.add(above(backdrop()), halfSunk(ground()), halfSunk(fringe()), halfSunk(boughs()), above(leaves()), foreground)
   return group
 }

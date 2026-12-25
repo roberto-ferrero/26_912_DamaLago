@@ -18,7 +18,7 @@ export class CameraRig {
   readonly camera: PerspectiveCamera = restCamera()
   private x = 0
   private y = 0
-  private yaw = 0
+  yaw = 0
   private pitch = 0
 
   constructor() {

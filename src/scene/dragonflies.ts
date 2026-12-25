@@ -1,6 +1,6 @@
 import { Color, DoubleSide, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu'
 import { attribute, cameraPosition, cos, float, mix, normalWorld, positionGeometry, positionWorld, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
-import { atDepth, onWater } from '../painting'
+import { PAINTING, pixelSize } from '../painting'
 import { settings } from '../settings'
 import { build, merge, tube } from './geometry'
 import { light, noise, type N } from './materials'
@@ -64,14 +64,21 @@ const membrane = (phase: number) => {
   return material
 }
 
-/** Places where each of them stops in the air: one keeps to the left third of the picture and the other to the right
- * one, always on the far side of the river, behind Ophelia. */
+/** Point over the river at a height and a depth (metres), in the column of the painting that it is seen in. */
+const over = (px: number, z: number, height: number) => {
+  const p = new Vector3(0, height, z)
+  return p.setX((px - PAINTING.width / 2) * pixelSize(p))
+}
+/**
+ * Places where each of them stops in the air, about a span over the water and out of the middle half of the
+ * picture, in the order of the visits. One goes to and fro behind the irises; the other keeps by the lilac flowers of the right bank.
+ */
 const ROUTES = [
-  [atDepth(330, 560, -0.1), atDepth(590, 640, -0.3), atDepth(150, 450, -0.15), atDepth(500, 480, -0.25), atDepth(585, 380, -0.45), atDepth(230, 610, -0.05)],
-  [atDepth(1520, 640, -0.15), atDepth(1420, 470, -0.35), atDepth(1790, 700, -0.05), atDepth(1430, 720, -0.2), atDepth(1650, 380, -0.3), atDepth(1860, 540, -0.2)]
+  [over(462, -0.42, 0.2), over(55, -0.12, 0.17), over(335, -0.3, 0.21), over(-60, -0.2, 0.18), over(405, -0.36, 0.16), over(160, -0.05, 0.19)],
+  [over(1945, -0.42, 0.2), over(1720, -0.3, 0.17), over(1880, -0.38, 0.21), over(1965, -0.26, 0.18), over(1790, -0.4, 0.16), over(1840, -0.2, 0.19)]
 ]
-const AWAY = [onWater(-700, 500, 0.7), onWater(2700, 480, 0.8)]
-const LENGTH = [0.088, 0.078], REST = 3.7, DART = 0.95
+const AWAY = [over(-700, -0.2, 0.26), over(2700, -0.4, 0.26)]
+const LENGTH = [0.088, 0.078], REST = 3.7, DART = 1.5
 
 class Dragonfly {
   readonly root = new Group()
@@ -86,9 +93,8 @@ class Dragonfly {
   }
 
   private stop(k: number) {
-    // Always another place, in an order that does not look like a round.
     const route = ROUTES[this.which], n = route.length
-    return route[(((k * 5 + (k % 3 === 0 ? 1 : 0)) % n) + n) % n]
+    return route[((k % n) + n) % n]
   }
 
   private heading(k: number) {
@@ -101,7 +107,7 @@ class Dragonfly {
     const t = now / REST + this.which * 0.43 + 5, k = Math.floor(t), s = (t - k) * REST
     const from = this.stop(k), to = this.stop(k + 1), dart = MathUtils.smootherstep(s, 0, DART), speed = Math.sin(Math.PI * Math.min(1, s / DART))
     const p = this.root.position.lerpVectors(from, to, dart)
-    p.y += 0.07 * speed * Math.sin(k * 2.1)
+    p.y += 0.03 * speed * Math.sin(k * 2.1)
     // Afloat in the air: small corrections, larger with the wind.
     const loose = 0.35 + settings.wind.value * 0.65, a = now * 1.9 + this.which * 9
     p.x += loose * (0.022 * Math.sin(a) + 0.01 * Math.sin(a * 2.7))

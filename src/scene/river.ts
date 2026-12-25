@@ -59,7 +59,8 @@ function surface() {
   const material = new MeshBasicNodeMaterial({ transparent: true })
   const open: N = mix((behind as N).rgb, (mirror as N).rgb, fresnel.mul(shaded)).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
   material.colorNode = mix(open, vec3(0.5, 0.52, 0.45), foam)
-  const mesh = new Mesh(new PlaneGeometry(14, 7), material)
+  // Small faces: a pair of huge ones that pass behind the camera lose their depth from some heights.
+  const mesh = new Mesh(new PlaneGeometry(14, 7, 56, 28), material)
   mesh.rotation.x = -Math.PI / 2
   mesh.position.z = -0.2
   mesh.renderOrder = SURFACE

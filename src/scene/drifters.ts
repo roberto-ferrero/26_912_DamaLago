@@ -1,5 +1,5 @@
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three/webgpu'
-import { atDepth } from '../painting'
+import { atDepth, onWater } from '../painting'
 import { random, smooth } from '../random'
 import { settings } from '../settings'
 import { build } from './geometry'
@@ -17,11 +17,22 @@ const petal = () => build(
 interface Petal { from: Vector3; lane: number; fall: number; period: number; offset: number; size: number; spin: number }
 interface Speck { x: number; lane: number; pace: number; size: number; turn: number }
 
-/** The current keeps clear of Ophelia: lanes bend around her. */
+/** Things that stand in the way of the current: the leaf rosettes of the foreground, x, z and radius. */
+const ROCKS = ([[245, 1330, 0.12], [430, 1335, 0.12], [570, 1315, 0.14]] as const).map(([x, y, radius]) => ({ at: onWater(x, y), radius }))
+
+/** The current keeps clear of Ophelia and of the plants: lanes bend around them. */
 function around(x: number, z: number) {
   const beside = smooth(-1.35, -0.85, x) * smooth(1.6, 1.15, x)
   const limit = z > 0.1 ? 0.68 : -0.66
-  return z > 0.1 ? z + Math.max(0, limit - z) * beside : z + Math.min(0, limit - z) * beside
+  if (z <= 0.1) return z + Math.min(0, limit - z) * beside
+  // The irises fill the near left side up to here.
+  const irises = 0.62 * smooth(-0.45, -0.75, x)
+  let lane = Math.max(z + Math.max(0, limit - z) * beside, irises)
+  for (const { at, radius } of ROCKS) {
+    const reach = Math.sqrt(Math.max(0, radius ** 2 - (x - at.x) ** 2)), off = lane - at.z
+    if (Math.abs(off) < reach) lane = at.z + (off < 0 ? -reach : reach)
+  }
+  return lane
 }
 
 /** Petals that drop from the roses and, with small debris, show the current. */
@@ -51,7 +62,7 @@ export class Drifters {
     }
     for (let i = 0; i < SPECKS; i++) {
       const back = r.next() < 0.45
-      this.specks.push({ x: r.range(LEFT, RIGHT), lane: back ? r.range(-1.0, -0.62) : r.range(0.55, 1.35), pace: r.range(0.8, 1.15), size: r.range(0.004, 0.012), turn: r.range(0, 6) })
+      this.specks.push({ x: r.range(LEFT, RIGHT), lane: back ? r.range(-1.0, -0.62) : r.range(0.62, 1.35), pace: r.range(0.8, 1.15), size: r.range(0.004, 0.012), turn: r.range(0, 6) })
       this.mesh.setColorAt(PETALS + i, c.set(r.pick(['#b8a878', '#8a7a4a', '#6f7a3a', '#d8d2bc', '#7a5a34'])).multiplyScalar(r.range(0.7, 1.1)))
     }
   }

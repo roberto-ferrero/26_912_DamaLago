@@ -34,7 +34,6 @@ async function start() {
   scene.add(rig.root)
   await intro.step(2)
   scene.add(banks())
-  const irises = scene.getObjectByName('irises')!
   await intro.step(3)
   scene.add(river())
   await intro.step(4)
@@ -58,8 +57,6 @@ async function start() {
 
   const animate = (time: number) => {
     settings.time.value = time
-    // They give way to the left, or they would hide the face.
-    irises.position.x = 0.0125 * Math.min(0, rig.yaw)
     const float = settings.life.value * settings.ophelia.float.value
     drifters.update(time)
     ophelia.position.y = 0.006 * float * Math.sin(time * 0.9)

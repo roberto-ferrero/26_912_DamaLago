@@ -6,7 +6,8 @@ import { inside, onWater, pick, pixelSize } from '../painting'
 import { random } from '../random'
 import { build, instances, leaf, type Placement } from './geometry'
 import { drift, light, noise, wet, type N } from './materials'
-import { bankEdge } from './banks'
+import { bankEdge, nearIris } from './banks'
+import { SKIRT } from './ophelia'
 
 const { time, life, water } = settings
 const SURFACE = 10
@@ -116,6 +117,8 @@ function weed() {
       const below = y > 1360 ? 1 : 0
       if (!inside(poly, x + r.spread(26 + 120 * below), y + r.spread(10 + 70 * below))) continue
       const position = onWater(x, y, -0.004 - 0.05 * r.next() ** 2)
+      // Room for the irises and for her skirt.
+      if (nearIris(position, 0.075) || inside(SKIRT, x, y - 24)) { i++; continue }
       // Below the frame the colours come from random spots of the painted weed.
       below ? pick(r.range(850, 1450), r.range(1130, 1300), color) : pick(x, y, color)
       if (color.g < color.r * 1.08 || color.b > color.g * 0.8) color.lerp(moss, 0.75)

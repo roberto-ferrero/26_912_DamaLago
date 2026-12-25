@@ -191,24 +191,33 @@ function boughs() {
 /** Iris blades of the left foreground: base, tip and width in pixels. */
 const BLADES: [number, number, number, number, number][] = [
   [170, 1215, 78, 590, 30], [185, 1225, 110, 600, 34], [200, 1215, 190, 610, 26], [215, 1200, 205, 770, 30], [190, 1230, 135, 820, 34],
-  [160, 1200, 0, 830, 34], [150, 1190, 5, 1000, 26], [230, 1200, 300, 640, 24], [250, 1190, 430, 605, 32], [265, 1180, 330, 800, 28],
-  [330, 1170, 262, 690, 30], [340, 1175, 300, 700, 24], [350, 1180, 345, 830, 34], [365, 1185, 412, 700, 34], [375, 1180, 392, 950, 22],
+  [160, 1200, 0, 830, 34], [150, 1190, 5, 1000, 26], [230, 1200, 300, 640, 24], [250, 1190, 412, 612, 28], [265, 1180, 330, 800, 28],
+  [330, 1170, 262, 690, 30], [340, 1175, 300, 700, 24], [350, 1180, 345, 830, 34], [345, 1185, 384, 705, 26], [358, 1180, 374, 950, 20],
   [360, 1185, 335, 960, 26], [150, 1180, 60, 710, 14], [140, 1170, 125, 740, 22], [110, 1150, 40, 900, 22], [60, 1130, 95, 780, 20],
   [30, 1120, 70, 800, 20], [215, 1210, 260, 840, 30], [240, 1200, 275, 930, 26], [180, 1240, 178, 1125, 18], [280, 1185, 300, 900, 22],
   [205, 1220, 165, 930, 34], [225, 1210, 235, 960, 28], [320, 1175, 375, 760, 22]
 ]
 
-function irises() {
-  const r = random(17)
-  const position: number[] = [], colors: number[] = [], index: number[] = []
-  const all = BLADES.slice()
+/**
+ * Where each blade leaves the water. The clump keeps clear of the floating weed, and the
+ * blades next to Ophelia stand far enough back not to sweep over her face as the camera turns.
+ */
+const SPROUTS = (() => {
+  const r = random(17), all = BLADES.slice()
   for (let i = 0; i < 104; i++) {
-    const x = i < 62 ? r.range(95, 392) : r.range(-900, 60)
-    all.push([x, r.range(1090, 1240), x + r.spread(170), r.range(660, 1080), r.range(9, 24)])
+    const x = i < 62 ? r.range(95, 350) : r.range(-900, 60)
+    all.push([x, r.range(1090, 1240), x + r.spread(170) * (x > 250 ? 0.5 : 1), r.range(660, 1080), r.range(9, 24)])
   }
+  return all.map(blade => ({ blade, foot: onWater(blade[0], Math.max(blade[0], blade[2]) > 330 ? 1036 + r.spread(14) : 1100 + r.spread(45)) }))
+})()
+export const nearIris = (p: Vector3, gap: number) => SPROUTS.some(({ foot }) => (foot.x - p.x) ** 2 + (foot.z - p.z) ** 2 < gap * gap)
+
+function irises() {
+  const r = random(19)
+  const position: number[] = [], colors: number[] = [], index: number[] = []
   const c = new Color(), low = new Color('#16240a'), high = new Color('#64832c')
-  for (const [bx, by, tx, ty, width] of all) {
-    const base = onWater(bx, by, -0.12), z = base.z + r.spread(0.12)
+  for (const { blade: [bx, by, tx, ty, width], foot } of SPROUTS) {
+    const z = foot.z, base = atDepth(bx, by, z)
     const tip = atDepth(tx, ty, z), size = width * pixelSize(base) * 0.5
     const tone = r.range(0.62, 1.15), lean = r.spread(0.05), twist = r.spread(0.7), start = position.length / 3, steps = 14
     const dry = start > 0 && r.next() < 0.09
@@ -237,8 +246,7 @@ function irises() {
 }
 
 export function banks() {
-  const group = new Group(), foreground = halfSunk(irises())
-  foreground.name = 'irises'
-  group.add(above(backdrop()), halfSunk(ground()), halfSunk(fringe()), halfSunk(boughs()), above(leaves()), foreground)
+  const group = new Group()
+  group.add(above(backdrop()), halfSunk(ground()), halfSunk(fringe()), halfSunk(boughs()), above(leaves()), halfSunk(irises()))
   return group
 }

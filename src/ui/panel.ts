@@ -38,11 +38,18 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   life.add(settings.petals, 'value', 0, 1, 0.01).name('Falling petals')
   life.add(settings.ophelia.float, 'value', 0, 2, 0.01).name('Ophelia floats')
 
-  const paint = gui.addFolder('Brushwork')
-  paint.add(strokes.amount, 'value', 0, 1, 0.01).name('Amount')
-  paint.add(strokes.size, 'value', 0.6, 4, 0.05).name('Stroke size')
-  paint.add(strokes.relief, 'value', 0, 1.5, 0.01).name('Relief')
-  for (const [part, name] of [['river', 'River'], ['irises', 'Irises'], ['plants', 'Banks and trees'], ['flowers', 'Flowers'], ['ophelia', 'Ophelia']] as const) paint.add(strokes[part], 'value', 0, 1, 0.01).name(name)
+  const brush = gui.addFolder('Brushwork on the water')
+  brush.add(strokes.water.amount, 'value', 0, 3, 0.01).name('Amount')
+  brush.add(strokes.water.size, 'value', 0.3, 12, 0.05).name('Stroke size')
+  brush.add(strokes.water.length, 'value', 0.2, 6, 0.05).name('Stroke length')
+  brush.add(strokes.water.relief, 'value', 0, 5, 0.01).name('Relief')
+  brush.add(strokes.water.variation, 'value', 0, 4, 0.01).name('Colour variation')
+
+  const paint = gui.addFolder('Brushwork on the rest')
+  paint.add(strokes.amount, 'value', 0, 3, 0.01).name('Amount')
+  paint.add(strokes.size, 'value', 0.3, 12, 0.05).name('Stroke size')
+  paint.add(strokes.relief, 'value', 0, 5, 0.01).name('Relief')
+  for (const [part, name] of [['irises', 'Irises'], ['plants', 'Banks and trees'], ['flowers', 'Flowers'], ['ophelia', 'Ophelia']] as const) paint.add(strokes[part], 'value', 0, 2, 0.01).name(name)
 
   const sky = gui.addFolder('Air')
   sky.add(air.rays, 'value', 0, 2, 0.01).name('God rays')

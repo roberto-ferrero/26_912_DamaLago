@@ -1,5 +1,5 @@
-import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3, Vector4 } from 'three/webgpu'
-import { Fn, Loop as loop, attribute, cameraWorldMatrix, exp, float, fract, positionGeometry, sin, smoothstep, step, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu'
+import { Fn, Loop as loop, attribute, cameraWorldMatrix, exp, float, fract, mix, positionGeometry, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { settings } from '../settings'
 import { random } from '../random'
 import { noise, type N } from './materials'
@@ -7,46 +7,42 @@ import { noise, type N } from './materials'
 const { time, mood, air } = settings
 const Loop = loop as N
 
-/** Towards the light: high on the left and a little behind the trees, where the painting opens to the sky. */
-const TOWARDS = new Vector3(-0.46, 0.86, -0.22).normalize()
-const sun: N = vec3(TOWARDS.x, TOWARDS.y, TOWARDS.z)
-export const DAYLIGHT = vec3(1, 0.79, 0.42)
+/** Where the light breaks through the canopy: above the frame, left of the gap that the painting opens to the sky. */
+const GAP = [-0.62, 2.15]
+export const DAYLIGHT = vec3(1, 0.86, 0.56)
 
-/** Beams between the boughs: where each one meets the water (x, z), radius in metres and strength. */
-const BEAMS = [
-  [-1.32, -0.55, 0.05, 0.7], [-1.14, -0.42, 0.1, 0.8], [-0.62, -0.78, 0.035, 0.75], [-0.42, -0.6, 0.075, 1], [-0.27, -0.72, 0.025, 0.8],
-  [0.06, -0.36, 0.06, 0.9], [0.2, -0.48, 0.11, 1], [0.42, -0.3, 0.03, 0.8], [0.58, -0.52, 0.065, 0.9], [0.98, -0.2, 0.09, 0.75], [1.2, -0.4, 0.035, 0.8], [1.62, -0.3, 0.08, 0.7]
-]
-const spots: N = uniformArray(BEAMS.map(([x, z, radius, strength]) => new Vector4(x, z, radius, strength)))
-/** The boughs that sway above open and close them. */
-const open = (i: N): N => sin(time.mul(0.23).add(float(i).mul(2.4))).mul(0.3).add(sin(time.mul(0.71).add(float(i).mul(4.1))).mul(0.16).mul(settings.wind)).add(0.66)
+/** Way travelled by the air. It is accumulated, so that changing the wind never makes anything jump. */
+const path: N = uniform(new Vector3())
 
-/** Light of the beams at a point of the air or of a thing. */
+/**
+ * Light that the leaves let through to a point of the air. It fans out from the gap: broad shafts made of finer
+ * ones, which lose their edges and their strength on the way down, as the shadow of a leaf does.
+ */
 export const lit: N = (Fn as N)(([p]: N[]) => {
-  const sum: N = float(0).toVar()
-  Loop(BEAMS.length, ({ i }: N) => {
-    const beam: N = spots.element(i).toVar(), off: N = p.sub(vec3(beam.x, 0, beam.y)).toVar()
-    const away: N = off.sub(sun.mul(off.dot(sun))).length().div(beam.z)
-    sum.addAssign(smoothstep(1.25, 0.3, away).mul(beam.w).mul(open(i)))
-  })
-  return sum
+  const sample = (u: N, v: N): N => (texture(noise, vec2(u, v)) as N).level(0).b
+  const off: N = p.xy.sub(vec2(GAP[0], GAP[1])).toVar(), down: N = off.length().toVar(), fan: N = off.x.div(off.y.negate().max(0.08)).atan().toVar()
+  // The boughs above rock a little, so that shafts open, close and lean.
+  const u: N = fan.add(sin(time.mul(0.31).add(p.z)).mul(0.012).mul(settings.wind)).toVar()
+  const broad: N = smoothstep(0.42, 0.62, sample(u.mul(0.9).add(0.31), p.z.mul(0.05).add(time.mul(0.0035))))
+  const middle: N = smoothstep(0.4, 0.62, sample(u.mul(2.4).add(time.mul(0.0016)), p.z.mul(0.07).add(0.43)))
+  const fine: N = smoothstep(0.36, 0.64, sample(u.mul(6.5).sub(time.mul(0.003)), p.z.mul(0.1).add(0.77).add(time.mul(0.005))))
+  const soft: N = smoothstep(0.7, 2.3, down)
+  const shafts: N = broad.mul(mix(middle, float(0.5), soft.mul(0.25)).mul(0.75).add(mix(fine, float(0.5), soft.mul(0.8)).mul(0.25)))
+  return shafts.mul(exp(down.sub(0.8).max(0).mul(-0.85))).mul(smoothstep(1.05, 0.45, fan.abs())).mul(smoothstep(1.3, 0.5, p.z)).mul(1.9)
 })
 
-/** Light that the beams add along a line of sight of a given length. Solved exactly, so they have no grain. */
+/** Light that the lit dust adds along a line of sight of a given length (`ray` is one metre deep). */
+const SHEETS = 6, FAR = -0.95, CLOSE = -0.1
 export const beams: N = (Fn as N)(([from, ray, reach]: N[]) => {
-  const sum: N = float(0).toVar(), long: N = ray.length().toVar(), way: N = ray.div(long).toVar()
-  const between: N = way.dot(sun).toVar(), across: N = between.mul(between).oneMinus().max(0.02).toVar()
-  Loop(BEAMS.length, ({ i }: N) => {
-    const beam: N = spots.element(i).toVar(), off: N = from.sub(vec3(beam.x, 0, beam.y)).toVar()
-    // Where the line of sight passes closest to the axis of the beam, and how far from it.
-    const t: N = between.mul(off.dot(sun)).sub(off.dot(way)).div(across).toVar()
-    const near: N = off.add(way.mul(t)).toVar(), up: N = near.dot(sun).toVar()
-    const away: N = near.sub(sun.mul(up)).length().div(beam.z).toVar()
-    const dust: N = (texture(noise, vec2(up.mul(0.35).sub(time.mul(0.006)), float(i).mul(0.17).add(away.mul(0.04)))) as N).level(0).b
-    const seen: N = smoothstep(beam.z.negate(), beam.z, reach.mul(long).sub(t)).mul(step(0, t))
-    sum.addAssign(smoothstep(1.1, 0.1, away).mul(beam.w).mul(open(i)).mul(seen).mul(dust.mul(1.3).add(0.35)).mul(smoothstep(-0.1, 1.1, up).mul(0.65).add(0.35)).mul(beam.z.mul(4).add(0.62)))
+  const sum: N = float(0).toVar()
+  Loop(SHEETS, ({ i }: N) => {
+    const z: N = float(i).add(0.5).div(SHEETS).mul(CLOSE - FAR).add(FAR), t: N = z.sub(from.z).div(ray.z.min(-0.05)).toVar()
+    const p: N = from.add(ray.mul(t)).toVar()
+    const dust: N = (texture(noise, p.xy.mul(vec2(0.5, 0.8)).add(vec2(path.x.mul(-0.5).add(z), z.mul(0.7)))) as N).level(0).b
+    // The dust thins out before it reaches things, so that nothing cuts a shaft with an edge.
+    sum.addAssign(lit(p).mul(smoothstep(0, 0.45, reach.sub(t))).mul(smoothstep(0.3, 0.75, dust).mul(0.9).add(0.35)).mul(smoothstep(-0.05, 0.3, p.y)).mul(step(0.2, t)))
   })
-  return sum
+  return sum.div(SHEETS)
 })
 
 /** Damp air that lies over the water and gathers towards the far bank. */
@@ -55,8 +51,6 @@ export function mist(p: N): N {
   return exp(p.y.max(0).mul(-3.2)).mul(smoothstep(0.3, 0.68, drifting)).mul(smoothstep(1.1, -0.9, p.z).mul(0.85).add(0.15)) as N
 }
 
-/** Way travelled by the air. It is accumulated, so that changing the wind never makes anything jump. */
-const path: N = uniform(new Vector3())
 let before = 0
 export function blow(now: number) {
   const delta = Math.max(0, now - before), wind = settings.wind.value

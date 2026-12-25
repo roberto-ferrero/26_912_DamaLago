@@ -109,9 +109,10 @@ export function headGeometry() {
     twin.push(far)
     const seen = (p: Vector3) => smooth(0.02, 0.2, p.sub(core).normalize().dot(look))
     // By the hairline, from the brow to the far side, the painting only gives a smear of hair; by the ear, leaves.
-    const turn = b / RAD, line = hairline(turn), away = turn > 270 ? 1 : smooth(128, 104, turn)
+    const turn = b / RAD, line = hairline(turn), away = turn > 270 ? 1 : smooth(146, 122, turn)
     pick(other.x, other.y, c)
-    const bare = 1 - away * (1 - smooth(line + 1, line - 9, a / RAD) * smooth(1.02, 1.2, c.r / (c.g + 0.004)) * smooth(24, 44, Math.hypot(other.x - 551, other.y - 856)))
+    const dark = 1 - smooth(line - 36, line - 24, a / RAD) * (1 - smooth(0.3, 0.48, c.r))
+    const bare = 1 - away * (1 - smooth(line + 1, line - 9, a / RAD) * smooth(1.02, 1.2, c.r / (c.g + 0.004)) * dark * smooth(24, 44, Math.hypot(other.x - 551, other.y - 856)))
     share.push((seen(w.clone()) * (1 - far) + seen(place(other.x, other.y, other.z)) * far) * bare)
     c.setRGB(tint[k * 3] / 255, tint[k * 3 + 1] / 255, tint[k * 3 + 2] / 255, 'srgb')
     // Tone of the painted skin, for the parts that the painting does not show.

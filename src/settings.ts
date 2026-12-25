@@ -20,10 +20,11 @@ export const settings = {
   },
   petals: uniform(0.6),
   air: { rays: uniform(0.6), haze: uniform(0.4), pollen: uniform(0.7) },
-  /** Brushwork: overall amount, size and relief, and share of each part of the picture. */
+  /** Brushwork: overall amount, size and relief, and share of each part of the picture. The water goes apart. */
   strokes: {
     amount: uniform(1), size: uniform(2), relief: uniform(0.8),
-    river: uniform(0.8), irises: uniform(0.7), plants: uniform(0.8), flowers: uniform(0.6), ophelia: uniform(0.4)
+    irises: uniform(0.7), plants: uniform(0.8), flowers: uniform(0.6), ophelia: uniform(0.4),
+    water: { amount: uniform(0.8), size: uniform(2), length: uniform(1.2), relief: uniform(1), variation: uniform(0.6) }
   },
   ophelia: { texture: uniform(0.75), float: uniform(0.5) }
 }

@@ -12,6 +12,7 @@ import numpy as np
 from scipy.interpolate import RBFInterpolator, RegularGridInterpolator
 from scipy.ndimage import gaussian_filter
 from scipy.optimize import minimize
+from scipy.spatial import ConvexHull
 
 root = pathlib.Path(__file__).resolve().parent
 P = np.array(json.load(open(root / 'face-landmarks.json'))['points'])
@@ -90,6 +91,21 @@ for iris, ids in EYES.items():
 radius[front] += add
 radius[0] = radius[0].mean()
 
+# Between the landmarks of the brows and the hidden skull the surface sinks. A forehead only swells:
+# from the ridge of the brows to the crown it takes the convex shape that wraps it.
+BROW = L[[105, 334, 66, 296], 1].mean()
+def filled(radius):
+    p = dirs * radius[..., None]
+    planes = ConvexHull(np.r_[p[p[..., 1] > BROW - 0.02 * face], [[0, -1, 0], [1, -1, -1], [-1, -1, -1]]]).equations       # normals and offsets, looking outwards
+    towards = np.maximum(dirs.reshape(-1, 3) @ planes[:, :3].T, 1e-6)
+    hull = np.maximum(-planes[:, 3] / towards, 0).min(1).reshape(radius.shape)
+    grown = np.maximum(hull, radius) / radius
+    share = step(BROW - 0.02 * face, BROW + 0.03 * face, p[..., 1]) * step(-0.1, 0.25, dirs[..., 2])
+    grown = 1 + (grown - 1) * share
+    soft = gaussian_filter(grown, (4, 5), mode=('nearest', 'wrap'))
+    return radius * (1 + (soft - 1) * step(BROW - 0.05 * face, BROW + 0.05 * face, p[..., 1]))
+radius = filled(radius)
+
 # The head may not leave the outline Millais painted (hair included).
 OUTLINE = (np.array([(75, 640), (85, 500), (140, 385), (215, 290), (300, 240), (440, 196), (520, 186), (600, 178), (700, 192),
     (760, 208), (850, 213), (960, 216), (1060, 262), (1150, 318), (1250, 353), (1310, 395), (1340, 470), (1343, 560), (1318, 690),
@@ -103,7 +119,21 @@ def clamp(radius):
         factor = np.where(outside(radius * factor) > 0, factor * 0.985, factor)
     soft = gaussian_filter(factor, (3, 4), mode=('nearest', 'wrap'))
     return radius * (np.minimum(factor, soft) * 0.5 + soft * 0.5)
-radius = clamp(radius)
+def chin(radius):
+    """Pushes the rim of the chin out to the painted one, which is rounder than the landmarks."""
+    q = (dirs[..., :1] * right + dirs[..., 1:2] * up + dirs[..., 2:] * fwd)[..., :2] * radius[..., None]
+    around, away = np.arctan2(q[..., 1], q[..., 0]), np.linalg.norm(q, axis=-1)
+    turns = np.linspace(-np.pi, np.pi, 180, endpoint=False)
+    apart = lambda t: (around - t + np.pi) % (2 * np.pi) - np.pi
+    rim = np.array([away[np.abs(apart(t)) < 0.05].max() for t in turns])
+    reach = np.linspace(20, 160, 700)
+    painted = np.array([reach[signed(OUTLINE, C[:2] + reach[:, None] * [np.cos(t), np.sin(t)]) > 0].max() for t in turns])
+    painted = gaussian_filter(painted, 2, mode='wrap')
+    share = step(-1.0, -0.6, turns) * step(0.62, 0.2, turns)
+    grow = gaussian_filter((np.clip(painted / rim, 1, 1.12) - 1) * share, 3, mode='wrap')
+    at = np.interp(around, np.r_[turns, np.pi], np.r_[rim, rim[0]])
+    return radius * (1 + np.interp(around, np.r_[turns, np.pi], np.r_[grow, grow[0]]) * step(0.2, 1.0, away / at))
+radius = clamp(chin(radius))
 print('outside the painted outline: %.1f px at most' % outside(radius).max())
 
 # The painter hid most of the far side, so the near one is repeated there across the plane of
@@ -129,7 +159,16 @@ for _ in range(25):
     m = p - 2 * (p @ normal - offset)[..., None] * normal
     twin = twin * 0.5 + 0.5 * twin * surface(unit(m)) / np.linalg.norm(m, axis=-1)
 far = step(0.0, 5.0, dirs * radius[..., None] @ normal - offset)
-radius = clamp(radius + (twin - radius) * far)
+radius = radius + (twin - radius) * far
+# The two halves meet without a corner on the chin, which is plain skin.
+below = step(L[17, 1] - 0.02 * face, L[17, 1] - 0.10 * face, dirs[..., 1] * radius) * step(-0.3, 0.1, dirs[..., 2])
+radius = radius + (gaussian_filter(radius, (5, 8), mode=('nearest', 'wrap')) - radius) * below
+radius = clamp(chin(radius))
+# Following a flat outline leaves a crease along the jaw and the far cheek. Blurred twice, so that it smooths without shrinking.
+once = gaussian_filter(radius, (6, 9), mode=('nearest', 'wrap'))
+jaw = step(L[17, 1] + 0.04 * face, L[17, 1] - 0.08 * face, dirs[..., 1] * radius)
+jaw = np.maximum(jaw, step(0.4, 0.62, dirs[..., 0]) * step(L[280, 1], L[280, 1] - 0.15 * face, dirs[..., 1] * radius)) * step(-0.35, 0.0, dirs[..., 2])
+radius = radius + (2 * once - gaussian_filter(once, (6, 9), mode=('nearest', 'wrap')) - radius) * gaussian_filter(jaw, 3)
 print('after the symmetry: %.1f px outside the painted outline at most' % outside(radius).max())
 
 # Fit check: how far the surface is from each landmark, in painting pixels.

@@ -1,5 +1,5 @@
 import { BlendMode, MaterialBlending, Matrix4, Mesh, RenderPipeline, Vector4, type Camera, type Object3D, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
-import { Fn as fn, Loop as loop, cos, dot, exp, float, floor, fract, interleavedGradientNoise, max, mix, mrt, output, pass, positionView, rtt, screenCoordinate, screenSize, screenUV, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn as fn, Loop as loop, cos, dot, exp, float, floor, fract, interleavedGradientNoise, max, mix, mrt, output, pass, positionView, rtt, screenCoordinate, screenSize, screenUV, sin, smoothstep, sqrt, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { PAINTING, restCamera } from './painting'
 import { DAYLIGHT, beams, lit, mist } from './scene/air'
 import { noise, type N } from './scene/materials'
@@ -13,7 +13,7 @@ const Fn = fn as N, Loop = loop as N
  * the painting. Measured on it: long strokes on water and blades, small dabs on foliage and flowers.
  */
 const ZONES: [N, number, string[]][] = [
-  [strokes.river, 13, ['bed', 'weed', 'surface']],
+  [strokes.water.amount.negate(), 13, ['bed', 'weed', 'surface']],
   [strokes.irises, 13, ['irises']],
   [strokes.plants, 5.5, ['bush', 'leaves', 'boughs', 'ground', 'fringe', 'backdrop']],
   [strokes.flowers, 4.5, ['flowers', 'petals']],
@@ -22,7 +22,7 @@ const ZONES: [N, number, string[]][] = [
 /** Half width, much the same everywhere: that of a fine sable brush. */
 const WIDTH = 2.1
 
-/** What each material writes beside its colour: share of brushwork, length of the strokes and distance. */
+/** What each material writes beside its colour: share of brushwork (below zero on the water), length of the strokes and distance. */
 const brush = (share: N, length: number) => vec4(share, length / 16, positionView.z.negate(), output.a)
 
 /** The scene as a painter's surface: brushwork, beams of light and damp air over the plain render. */
@@ -69,24 +69,28 @@ export class Picture {
       // Where nothing shows a direction the hand moves sideways.
       return vec4(sum.add(vec3(0, 0.0012, 0)), 1)
     })(), null, null, { resolutionScale: 0.25, depthBuffer: false } as object) as N
-    const along = (at: N): N => {
+    /** Way of the stroke at a point. On the water (1) the hand keeps close to the horizontal. */
+    const along = (at: N, wet: N): N => {
       const t = flow.sample(at)
-      const angle: N = t.z.mul(2).atan(t.x.sub(t.y)).mul(0.5).add(Math.PI / 2)
+      const angle: N = t.z.mul(2).atan(t.x.sub(t.y).sub(t.x.add(t.y).mul(wet).mul(0.95))).mul(0.5).add(Math.PI / 2)
       return angle
     }
 
     const painted = Fn(() => {
       const at: N = screenUV, own: N = plain.sample(at).rgb.toVar(), data: N = info.sample(at).toVar()
-      const amount: N = data.x.mul(strokes.amount).clamp(0, 1).toVar()
-      const length: N = max(data.y.mul(16).mul(strokes.size), 1.5).toVar(), width: N = strokes.size.mul(WIDTH)
       // The strokes lie on the things: their place is that of the painting's own pixels, and they stay there when the camera moves.
       const spot: N = toRest.mul(vec4(world(at, data.z), 1)).toVar(), far: N = max(spot.w, 0.05)
       const place: N = spot.xy.div(far).mul(vec2(0.5, -0.5)).add(0.5).mul(vec2(PAINTING.width, PAINTING.height)).toVar()
       const scale: N = screenSize.y.mul(0.5).div(lens.y).mul(far).div(max(data.z, 0.05)).div(rest.projectionMatrix.elements[5] * PAINTING.height / 2).toVar()
       const texel: N = vec2(1, 1).div(screenSize)
+      // The water is painted with a brush of its own.
+      const { water } = strokes, wet: N = step(data.x, 0).toVar()
+      const asked: N = data.x.abs().mul(mix(strokes.amount, float(1), wet)).toVar(), amount: N = asked.min(1).toVar(), size: N = mix(strokes.size, water.size, wet).toVar()
+      const grip: N = float(1).div(asked.sub(1).clamp(0, 5).mul(6).add(1)).toVar()
+      const length: N = max(data.y.mul(16).mul(size).mul(mix(float(1), water.length, wet)), 1.5).toVar(), width: N = size.mul(WIDTH).toVar()
 
       // Underpainting: the colour dragged along the form.
-      const angle: N = along(at).toVar(), drag: N = vec2(cos(angle), sin(angle)).mul(length.mul(scale)).mul(texel).mul(0.22).toVar()
+      const angle: N = along(at, wet).toVar(), drag: N = vec2(cos(angle), sin(angle)).mul(length.mul(scale)).mul(texel).mul(0.22).toVar()
       const sum: N = own.toVar(), weight: N = float(1).toVar()
       Loop({ start: -3, end: 3, condition: '<=', type: 'float', name: 'w' }, ({ w }: N) => {
         const c: N = plain.sample(at.add(drag.mul(w))).rgb.toVar(), d: N = sqrt(c.max(0)).sub(sqrt(own.max(0)))
@@ -107,19 +111,27 @@ export class Picture {
             const seed: N = fract(sin(vec3(dot(c, vec2(12.989, 78.233)), dot(c, vec2(39.346, 11.135)), dot(c, vec2(73.156, 52.235))).add(coat.mul(17))).mul(vec3(4375.85, 2843.37, 3517.61))).toVar()
             const off: N = c.add(0.5).add(seed.xy.sub(0.5).mul(0.9)).sub(shift).mul(grid).sub(place).toVar()
             const there: N = at.add(off.mul(scale).mul(texel)).toVar()
-            const turn: N = along(there).add(seed.z.sub(0.5).mul(0.3)).toVar(), way: N = vec2(cos(turn), sin(turn))
+            const turn: N = along(there, wet).add(seed.z.sub(0.5).mul(0.3)).toVar(), way: N = vec2(cos(turn), sin(turn))
             const x: N = dot(off, way).div(grid).toVar(), y: N = dot(off, vec2(way.y.negate(), way.x)).div(width.mul(coat.mul(-0.25).add(1))).toVar()
             const bristles: N = (texture(noise, vec2(x.mul(0.05).add(seed.x), y.mul(0.11).add(seed.y))) as N).level(0).b.sub(0.5).mul(2.4).toVar()
             const inside: N = smoothstep(1, 0.62, y.abs().add(x.mul(x).mul(x).mul(x)).add(bristles.mul(x.abs()).mul(0.5)))
             const taken: N = plain.sample(there).rgb.toVar(), d: N = sqrt(taken.max(0)).sub(sqrt(own.max(0)))
-            // A stroke does not cross into something of another colour: forms keep their edges.
-            const cover: N = inside.mul(exp(dot(d, d).mul(-22))).mul(0.92).toVar()
+            // A stroke does not cross into something of another colour: forms keep their edges, until more than all is asked for.
+            // Nor does the water take its colour from what stands out of it, or the other way round.
+            // On the water they do blend a little, as reflections and foam are painted wet in wet.
+            const kin: N = step(info.sample(there).x, 0).sub(wet).abs().oneMinus()
+            const cover: N = inside.mul(kin).mul(exp(dot(d, d).mul(mix(float(-22), float(-7), wet)).mul(grip))).mul(0.92).toVar()
+            // Each load of the brush is a little lighter or darker, warmer or colder than the last one.
+            const load: N = seed.z.sub(0.5).mul(2).mul(water.variation).mul(wet).toVar(), hue: N = mix(vec3(0.75, 0.5, 0.3), vec3(0.4, 0.62, 0.5), seed.x)
+            taken.assign(taken.mul(load.mul(0.38).add(1)).add(hue.mul(load.max(0)).mul(0.028)))
             colour.assign(mix(colour, taken, cover))
             relief.assign(mix(relief, bristles.mul(0.6).add(y.mul(dot(vec2(way.y.negate(), way.x), vec2(0.6, 0.8)))), cover))
           })
         })
       })
-      const raised: N = colour.mul(relief.mul(strokes.relief).mul(0.22).add(1))
+      const height: N = relief.mul(mix(strokes.relief, water.relief, wet)).toVar()
+      // Thick paint also catches light where the colour is almost black.
+      const raised: N = colour.mul(height.mul(0.22).add(1)).add(vec3(0.05, 0.05, 0.042).mul(height.max(0)).mul(0.3).mul(wet))
       return vec4((mix as N)(own, raised, amount), 1)
     })
 
@@ -143,9 +155,9 @@ export class Picture {
       // The beams light up what they fall on, and the dust that they cross on their way.
       const here: N = lit(world(at, depth)).mul(air.rays).mul(mood).mul(0.55)
       const seen: N = painted().rgb.mul(here.mul(DAYLIGHT).add(1)).toVar()
-      const rays: N = exp(beams(view.mul(vec4(0, 0, 0, 1)).xyz, view.mul(vec4(sight(at), 0)).xyz, depth).mul(air.rays).mul(mood).mul(-0.2)).oneMinus()
+      const rays: N = exp(beams(view.mul(vec4(0, 0, 0, 1)).xyz, view.mul(vec4(sight(at), 0)).xyz, depth).mul(air.rays).mul(mood).mul(-0.62)).oneMinus()
       const veiled: N = mix(seen, vec3(0.2, 0.225, 0.16), veil)
-      return vec4(veiled.add((DAYLIGHT as N).mul(rays).mul(veiled.oneMinus().clamp(0, 1))), 1)
+      return vec4(veiled.add((mix as N)(vec3(0.78, 0.84, 0.5), DAYLIGHT, rays.mul(4).clamp(0, 1)).mul(rays).mul(veiled.oneMinus().clamp(0, 1))), 1)
     })()
   }
 

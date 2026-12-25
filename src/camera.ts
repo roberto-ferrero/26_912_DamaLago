@@ -2,7 +2,7 @@ import { Group, MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three/
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { PAINTING, REST, restCamera } from './painting'
 
-export const view = { free: false, locked: false, yaw: 10, up: 6, down: 3 }
+export const view = { free: false, locked: false, yaw: 10, up: 6, down: 3, softness: 1.6 }
 
 /** Soft centre and eased ends, as in Storm over the Black Sea. */
 const shape = (v: number) => {
@@ -17,6 +17,8 @@ const shape = (v: number) => {
 export class CameraRig {
   readonly root = new Group()
   readonly camera: PerspectiveCamera = restCamera()
+  /** Where the camera is heading: it follows the pointer, and the camera follows it. */
+  private lead = { yaw: 0, pitch: 0 }
   private x = 0
   private y = 0
   private yaw = 0
@@ -37,6 +39,7 @@ export class CameraRig {
   }
 
   set(yaw: number, pitch: number) {
+    this.lead = { yaw, pitch }
     this.yaw = yaw
     this.pitch = pitch
     this.apply()
@@ -44,10 +47,17 @@ export class CameraRig {
 
   step(delta: number) {
     const x = view.locked ? 0 : this.x, y = view.locked ? 0 : this.y
-    this.yaw = MathUtils.damp(this.yaw, x * view.yaw, 2.4, delta)
-    this.pitch = MathUtils.damp(this.pitch, y * (y > 0 ? view.up : view.down), 2.4, delta)
-    if (Math.abs(this.yaw) < 1e-4 && x === 0) this.yaw = 0
-    if (Math.abs(this.pitch) < 1e-4 && y === 0) this.pitch = 0
+    // Damped twice, so that it neither starts nor stops at once. The exact solution of both
+    // steps does not depend on the frame rate.
+    const k = 2 / view.softness, e = Math.exp(-k * delta), { lead } = this
+    const ease = (axis: 'yaw' | 'pitch', aim: number) => {
+      const near = lead[axis] - aim, off = this[axis] - aim
+      lead[axis] = aim + near * e
+      this[axis] = aim + (off + near * k * delta) * e
+      if (aim === 0 && Math.abs(this[axis]) < 1e-4 && Math.abs(lead[axis]) < 1e-4) this[axis] = lead[axis] = 0
+    }
+    ease('yaw', x * view.yaw)
+    ease('pitch', y * (y > 0 ? view.up : view.down))
     this.apply()
   }
 

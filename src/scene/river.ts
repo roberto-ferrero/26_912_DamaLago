@@ -195,7 +195,8 @@ export function halfSunk(object: Object3D) {
   sunken.traverse(o => {
     if (!(o instanceof Mesh)) return
     o.material = o.material.clone()
-    o.material.maskNode = positionWorld.y.lessThan(0.004)
+    // A little above the water too: ripples also show what stands beside the waterline.
+    o.material.maskNode = positionWorld.y.lessThan(0.03)
     o.renderOrder = 2
   })
   group.add(sunken, above(object))

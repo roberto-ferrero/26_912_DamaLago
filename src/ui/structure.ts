@@ -3,7 +3,7 @@ import { Mesh, type Material, type Object3D } from 'three/webgpu'
 /** Parts of the set that can be hidden to see how it is built: label and names of their objects. */
 const PARTS: [string, string[]][] = [
   ['Rose bush', ['bush']], ['Willow leaves', ['leaves']], ['Trunk and branches', ['boughs']], ['Banks', ['ground', 'fringe']], ['Backdrop', ['backdrop']], ['Irises', ['irises']], ['Flowers', ['flowers']],
-  ['Ophelia', ['ophelia']], ['Water surface', ['surface']], ['Floating weed', ['weed']], ['River bed', ['bed']], ['Petals', ['petals']]
+  ['Ophelia', ['ophelia']], ['Water surface', ['surface']], ['Floating weed', ['weed']], ['River bed', ['bed']], ['Petals', ['petals']], ['Pollen', ['pollen']], ['Dragonflies', ['dragonflies']]
 ]
 
 /** Switches for the control panel, over the finished scene. */

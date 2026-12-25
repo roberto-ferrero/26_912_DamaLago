@@ -1,5 +1,5 @@
 import GUI from 'lil-gui'
-import { settings } from '../settings'
+import { settings, tempo } from '../settings'
 import { compare } from './compare'
 import { music } from './sound'
 import { view } from '../camera'
@@ -7,7 +7,7 @@ import type { createStructure } from './structure'
 
 export function createPanel(refresh: { compare: () => void; volume: () => void; free: (on: boolean) => void }, structure: ReturnType<typeof createStructure>, backend: string) {
   const gui = new GUI({ title: `Control Panel · ${backend}`, width: 300 })
-  const { water } = settings
+  const { water, air, strokes } = settings
 
   const camera = gui.addFolder('Camera')
   camera.add(view, 'free').name('Free camera (C)').onChange(refresh.free)
@@ -15,6 +15,8 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   camera.add(view, 'yaw', 0, 20, 0.5).name('Pan, sideways (°)')
   camera.add(view, 'up', 0, 12, 0.5).name('Pan, up (°)')
   camera.add(view, 'down', 0, 8, 0.5).name('Pan, down (°)')
+
+  camera.add(view, 'softness', 0.3, 4, 0.1).name('Pan, softness')
 
   const build = gui.addFolder('Structure').close()
   build.add(structure.wire, 'on').name('Wireframe').onChange(structure.wire.apply)
@@ -31,9 +33,21 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   river.add(water.caustics, 'value', 0, 1.5, 0.01).name('Light on the bed')
 
   const life = gui.addFolder('Movement')
+  life.add(tempo, 'speed', { Stopped: 0, '1/8': 0.125, '1/4': 0.25, '1/2': 0.5, Normal: 1, Double: 2 }).name('Speed')
   life.add(settings.wind, 'value', 0, 2, 0.01).name('Wind')
   life.add(settings.petals, 'value', 0, 1, 0.01).name('Falling petals')
   life.add(settings.ophelia.float, 'value', 0, 2, 0.01).name('Ophelia floats')
+
+  const paint = gui.addFolder('Brushwork')
+  paint.add(strokes.amount, 'value', 0, 1, 0.01).name('Amount')
+  paint.add(strokes.size, 'value', 0.6, 4, 0.05).name('Stroke size')
+  paint.add(strokes.relief, 'value', 0, 1.5, 0.01).name('Relief')
+  for (const [part, name] of [['river', 'River'], ['irises', 'Irises'], ['plants', 'Banks and trees'], ['flowers', 'Flowers'], ['ophelia', 'Ophelia']] as const) paint.add(strokes[part], 'value', 0, 1, 0.01).name(name)
+
+  const sky = gui.addFolder('Air')
+  sky.add(air.rays, 'value', 0, 2, 0.01).name('God rays')
+  sky.add(air.haze, 'value', 0, 2, 0.01).name('Mist')
+  sky.add(air.pollen, 'value', 0, 1.5, 0.01).name('Pollen')
 
   const look = gui.addFolder('Look')
   look.add(settings.ophelia.texture, 'value', 0, 1, 0.01).name('Painting texture')

@@ -2,14 +2,16 @@
 
 The face passes through 478 landmarks measured on the painting, so eyes, nose, mouth
 and jaw sit where Millais put them. The part of the skull he hid is an ellipsoid with
-average proportions. The surface is a radius over directions from the centre of the
+average proportions, and the far side of the face mirrors the near one. The surface is a radius over directions from the centre of the
 head: rings around the face axis, denser on the face.
 
     pip install numpy scipy && python tools/build_head.py
 """
 import base64, json, pathlib
 import numpy as np
-from scipy.interpolate import RBFInterpolator
+from scipy.interpolate import RBFInterpolator, RegularGridInterpolator
+from scipy.ndimage import gaussian_filter
+from scipy.optimize import minimize
 
 root = pathlib.Path(__file__).resolve().parent
 P = np.array(json.load(open(root / 'face-landmarks.json'))['points'])
@@ -95,13 +97,40 @@ OUTLINE = (np.array([(75, 640), (85, 500), (140, 385), (215, 290), (300, 240), (
 def outside(r):
     q = C + (dirs[..., :1] * right + dirs[..., 1:2] * up + dirs[..., 2:] * fwd) * r[..., None]
     return -signed(OUTLINE, q[..., :2].reshape(-1, 2)).reshape(r.shape)
-factor = np.ones_like(radius)
-for _ in range(60):
-    factor = np.where(outside(radius * factor) > 0, factor * 0.985, factor)
-from scipy.ndimage import gaussian_filter
-soft = gaussian_filter(factor, (3, 4), mode=('nearest', 'wrap'))
-radius *= np.minimum(factor, soft) * 0.5 + soft * 0.5
+def clamp(radius):
+    factor = np.ones_like(radius)
+    for _ in range(60):
+        factor = np.where(outside(radius * factor) > 0, factor * 0.985, factor)
+    soft = gaussian_filter(factor, (3, 4), mode=('nearest', 'wrap'))
+    return radius * (np.minimum(factor, soft) * 0.5 + soft * 0.5)
+radius = clamp(radius)
 print('outside the painted outline: %.1f px at most' % outside(radius).max())
+
+# The painter hid most of the far side, so the near one is repeated there across the plane of
+# symmetry of the face: the plane that best swaps paired landmarks and holds the midline.
+PAIRS = np.array([(33, 263), (246, 466), (161, 388), (160, 387), (159, 386), (158, 385), (157, 384), (173, 398), (133, 362), (155, 382), (154, 381), (153, 380),
+    (145, 374), (144, 373), (163, 390), (7, 249), (70, 300), (63, 293), (105, 334), (66, 296), (107, 336), (55, 285), (65, 295), (52, 282), (53, 283), (46, 276),
+    (50, 280), (234, 454), (61, 291), (185, 409), (40, 270), (39, 269), (37, 267), (146, 375), (91, 321), (181, 405), (84, 314)])
+MIDLINE = [10, 151, 9, 8, 168, 6, 197, 195, 5, 4, 1, 19, 94, 2, 164, 0, 11, 12, 13, 14, 15, 16, 17, 18, 200, 199, 175, 152]
+near_side, far_side = L[PAIRS[:, 0]], L[PAIRS[:, 1]]
+def misfit(v):
+    n = unit(v[:3])
+    swapped = near_side - 2 * (near_side @ n - v[3])[:, None] * n
+    return (np.linalg.norm(swapped - far_side, axis=1) ** 1.2).sum() + 2 * (np.abs(2 * (L[MIDLINE] @ n - v[3])) ** 1.2).sum()
+plane_fit = minimize(misfit, np.r_[unit((far_side - near_side).mean(0)), 3], method='Nelder-Mead', options=dict(maxiter=8000, xatol=1e-6, fatol=1e-6)).x
+normal, offset = unit(plane_fit[:3]), plane_fit[3]
+at_radius = RegularGridInterpolator((np.arange(RINGS + 1), np.arange(SIDES + 1)), np.c_[radius, radius[:, :1]])
+def surface(d):
+    a = np.arccos(np.clip(d[..., 2], -1, 1)); b = np.arctan2(d[..., 1], d[..., 0]) % (2 * np.pi)
+    return at_radius(np.stack([np.interp(a, alpha, np.arange(RINGS + 1)), b / (2 * np.pi) * SIDES], -1))
+twin = radius.copy()
+for _ in range(25):
+    p = dirs * twin[..., None]
+    m = p - 2 * (p @ normal - offset)[..., None] * normal
+    twin = twin * 0.5 + 0.5 * twin * surface(unit(m)) / np.linalg.norm(m, axis=-1)
+far = step(0.0, 5.0, dirs * radius[..., None] @ normal - offset)
+radius = clamp(radius + (twin - radius) * far)
+print('after the symmetry: %.1f px outside the painted outline at most' % outside(radius).max())
 
 # Fit check: how far the surface is from each landmark, in painting pixels.
 err = np.abs(f(Lu[:468]) - np.linalg.norm(L[:468], axis=1))
@@ -141,5 +170,6 @@ peak = radius.max()
 data = base64.b64encode(np.round(radius / peak * 65535).astype('<u2').tobytes()).decode()
 json.dump({'rings': RINGS, 'sides': SIDES, 'peak': round(float(peak), 3), 'centre': C.round(3).tolist(),
            'right': right.round(5).tolist(), 'up': up.round(5).tolist(), 'forward': fwd.round(5).tolist(),
+           'mirror': [*normal.round(5).tolist(), round(float(offset), 3)], 'iris': [L[468].round(2).tolist(), L[473].round(2).tolist()],
            'mouth': L[[13, 14, 78, 308]].round(2).tolist(), 'radius': data,
            'colour': base64.b64encode(np.clip(colour, 0, 255).round().astype('u1').tobytes()).decode()}, open(root.parent / 'src/assets/head.json', 'w'))

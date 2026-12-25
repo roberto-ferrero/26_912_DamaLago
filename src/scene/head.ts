@@ -2,7 +2,7 @@ import { Color, Float32BufferAttribute, Mesh, Vector3, type BufferGeometry } fro
 import { attribute, positionLocal, sin, vec3 } from 'three/tsl'
 import data from '../assets/head.json'
 import shapes from '../assets/hands.json'
-import { atRange, clampTo, onWater, pick, pixelSize, REST, toPixel, type Outline } from '../painting'
+import { PAINTING, atRange, clampTo, onWater, pick, pixelSize, REST, toPixel, type Outline } from '../painting'
 import { curve, random, smooth } from '../random'
 import { settings } from '../settings'
 import { build, merge, path, tube } from './geometry'
@@ -75,10 +75,15 @@ function onHead(angle: number, turn: number, lift: number) {
   return place(d.x, d.y, d.z)
 }
 
+/** Distances past the midline (pixels) over which the far half takes the skin of the near one. */
+const TWIN = [0.5, 6]
+
 /** The sculpted head: rings of radii around the axis of the face. */
 export function headGeometry() {
   const tint = bytes(data.colour)
-  const position: number[] = [], colors: number[] = [], index: number[] = [], share: number[] = []
+  const position: number[] = [], colors: number[] = [], index: number[] = [], share: number[] = [], twinAt: number[] = [], twin: number[] = []
+  const normal = new Vector3().fromArray(data.mirror), offset = data.mirror[3], [iris, farIris] = data.iris.map(v => new Vector3(...(v as [number, number, number])))
+  const q = new Vector3(), other = new Vector3()
   const eye = new Vector3(0, REST.height, REST.distance), core = place(centre.x, centre.y, centre.z), look = eye.clone().sub(core).normalize()
   const d = new Vector3(), c = new Color(), brown = new Color('#3a2010')
   const { rings, sides, peak } = data
@@ -89,13 +94,30 @@ export function headGeometry() {
     d.addScaledVector(right, Math.sin(a) * Math.cos(b) * r).addScaledVector(up, Math.sin(a) * Math.sin(b) * r).addScaledVector(forward, Math.cos(a) * r)
     const w = place(d.x, d.y, d.z)
     position.push(w.x, w.y, w.z)
-    share.push(smooth(0.02, 0.2, w.clone().sub(core).normalize().dot(look)))
+    // Past the midline the painting shows little: there the skin comes from the same point of the near side.
+    q.set(Math.sin(a) * Math.cos(b) * r, Math.sin(a) * Math.sin(b) * r, Math.cos(a) * r)
+    const beyond = q.dot(normal) - offset, far = smooth(TWIN[0], TWIN[1], beyond)
+    if (beyond > 0) {
+      // Both eyes look the same way, so the iris is not mirrored but moved to its place.
+      const near = Math.hypot((q.x - farIris.x) / 13, (q.y - farIris.y) / 8)
+      q.addScaledVector(normal, -2 * beyond)
+      const mirrored = farIris.x - 2 * (farIris.dot(normal) - offset) * normal.x
+      if (a < 1.2) q.x += (iris.x - mirrored) * smooth(1, 0.45, near)
+    }
+    other.copy(centre).addScaledVector(right, q.x).addScaledVector(up, q.y).addScaledVector(forward, q.z)
+    twinAt.push(other.x / PAINTING.width, 1 - other.y / PAINTING.height)
+    twin.push(far)
+    const seen = (p: Vector3) => smooth(0.02, 0.2, p.sub(core).normalize().dot(look))
+    // By the hairline, from the brow to the far side, the painting only gives a smear of hair; by the ear, leaves.
+    const turn = b / RAD, line = hairline(turn), away = turn > 270 ? 1 : smooth(128, 104, turn)
+    pick(other.x, other.y, c)
+    const bare = 1 - away * (1 - smooth(line + 1, line - 9, a / RAD) * smooth(1.02, 1.2, c.r / (c.g + 0.004)) * smooth(24, 44, Math.hypot(other.x - 551, other.y - 856)))
+    share.push((seen(w.clone()) * (1 - far) + seen(place(other.x, other.y, other.z)) * far) * bare)
     c.setRGB(tint[k * 3] / 255, tint[k * 3 + 1] / 255, tint[k * 3 + 2] / 255, 'srgb')
     // Tone of the painted skin, for the parts that the painting does not show.
     c.r *= 0.84
     c.g *= 1
     c.b *= 0.74
-    const line = hairline(b / RAD)
     c.lerp(brown, smooth(line - 3, line + 7, a / RAD))
     colors.push(c.r, c.g, c.b)
     if (j < rings) {
@@ -105,6 +127,8 @@ export function headGeometry() {
   }
   const g = build(position, index, colors)
   g.setAttribute('coverage', new Float32BufferAttribute(share, 1))
+  g.setAttribute('twinAt', new Float32BufferAttribute(twinAt, 2))
+  g.setAttribute('twin', new Float32BufferAttribute(twin, 1))
   return g
 }
 
@@ -124,12 +148,22 @@ export function handGeometry(side: 'left' | 'right', skin: Color) {
   return side === 'right' ? trimmed(g, RIGHT_HAND) : g
 }
 
-export function neckGeometry(skin: Color) {
+export function neckGeometry() {
   // Sculpture space: x, y, z and radius, from under the jaw to inside the collar.
   const line = path(([[538, 836, 36], [560, 842, 33], [584, 851, 30], [612, 861, 28], [640, 870, 27]] as const).map(([x, y, z]) => place(x, y, z)), 36)
   const widths = [36, 33, 30.5, 28.5, 30]
   const at = (t: number) => { const f = t * 4, k = Math.min(3, Math.floor(f)); return widths[k] + (widths[k + 1] - widths[k]) * (f - k) }
-  const g = tube(line, t => at(t) * UNIT, () => skin, 48), p = g.getAttribute('position'), v = new Vector3()
+  // Its own colour, for the side that the painter did not see, is that of the visible one at the same height.
+  const c = new Color(), sum = new Color(), tones = line.map(p => {
+    const q = toPixel(p), x = Math.min(q.x, 622)
+    sum.setRGB(0, 0, 0)
+    let n = 0
+    for (let y = q.y - 24; y < q.y + 14; y += 2) if (pick(x, y, c).r > 0.4 && underCloth(x, y) < -6) { sum.add(c); n++ }
+    return n > 2 ? sum.clone().multiplyScalar(0.82 / n) : undefined
+  })
+  const known = tones.filter(tone => tone) as Color[]
+  const tone = (t: number) => tones[Math.round(t * 36)] ?? known[t < 0.5 ? 0 : known.length - 1]
+  const g = tube(line, t => at(t) * UNIT, (_, t) => tone(t), 48), p = g.getAttribute('position'), v = new Vector3()
   // Past the collar it goes on under the cloth.
   for (let i = 0; i < p.count; i++) {
     const q = toPixel(v.fromBufferAttribute(p, i)), below = underCloth(q.x, q.y)
@@ -137,14 +171,16 @@ export function neckGeometry(skin: Color) {
     p.setY(i, p.getY(i) - 0.07 * smooth(-2, 26, below))
   }
   g.computeVertexNormals()
+  // Its rim borders on hair and flowers in the painting: only what faces the painter is taken.
+  g.setAttribute('coverage', new Float32BufferAttribute(coverage(g, true, 0.4, 0.7), 1))
   return g
 }
 
 /** Hair combed back from the hairline all around the head, lying on it. */
 export function scalp() {
   const r = random(71), parts: BufferGeometry[] = [], c = new Color()
-  for (let i = 0; i < 1900; i++) {
-    const turn = r.range(-25, 205), line = hairline(turn), start = line + (i % 3 ? r.range(-1, 13) : r.range(5, 70)), sweep = r.range(28, 62), drift = r.spread(16)
+  for (let i = 0; i < 2300; i++) {
+    const turn = r.range(-70, 205), line = hairline(turn), start = line + (i % 3 ? r.range(-1, 13) : r.range(5, 70)), sweep = r.range(28, 62), drift = r.spread(16)
     const lift = r.range(0.0006, 0.0045), side = turn < 90 ? 1 : -1
     const points = [0, 0.25, 0.5, 0.75, 1].map(t => onHead(Math.min(172, start + sweep * t), turn - side * 10 * t * t + drift * t, lift * Math.sin(Math.min(1, t * 2 + 0.15) * 1.57)))
     const base = r.range(0.4, 1) * pixelSize(points[0]), tone = r.range(0.65, 1.3)

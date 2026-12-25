@@ -14,7 +14,7 @@ const { time, life, ophelia } = settings
 
 let paint: Texture
 /** Matte cloth or skin; the painting can be blended in as its texture. */
-export function textured(position?: N, contrast = 0.35, embroidery?: (own: N) => N) {
+export function textured(position?: N, contrast = 0.35, embroidery?: (own: N) => N, twin = false) {
   if (!paint) {
     paint = new Texture(image)
     paint.colorSpace = 'srgb'
@@ -24,7 +24,9 @@ export function textured(position?: N, contrast = 0.35, embroidery?: (own: N) =>
   const shade = normalWorld.dot(light).mul(0.5).add(0.5).mul(contrast * 2).add(1 - contrast)
   let own = (attribute('color', 'vec3') as N).mul(shade)
   if (embroidery) own = embroidery(own)
-  return wet(mix(own, texture(paint, uv()).rgb, ophelia.texture.mul(attribute('coverage', 'float') as N)), position)
+  let painting: N = texture(paint, uv()).rgb
+  if (twin) painting = (mix as N)(painting, texture(paint, attribute('twinAt', 'vec2')).rgb, attribute('twin', 'float'))
+  return wet((mix as N)(own, painting, ophelia.texture.mul(attribute('coverage', 'float') as N)), position)
 }
 
 /** UVs that place the painting on a geometry as seen from the resting camera. */
@@ -36,6 +38,7 @@ export function project(g: BufferGeometry, skin = false) {
   }
   const mapped = build(Array.from(p.array), Array.from(g.getIndex()!.array), Array.from(g.getAttribute('color').array), Array.from(g.getAttribute('normal').array), out)
   mapped.setAttribute('coverage', g.getAttribute('coverage') ?? new Float32BufferAttribute(coverage(mapped, skin), 1))
+  for (const name of ['twinAt', 'twin']) if (g.hasAttribute(name)) mapped.setAttribute(name, g.getAttribute(name))
   // Nothing to take from outside the painted area.
   const share = mapped.getAttribute('coverage')
   for (let i = 0; i < share.count; i++) {
@@ -131,12 +134,12 @@ export function ophelia3d() {
   )
   const veiled = dissolved(veil, textured(drifting), 1)
 
-  const skin = new Color('#d4b084'), hand = new Color('#c4915f')
+  const hand = new Color('#c4915f')
   const head = headGeometry()
   group.add(
-    new Mesh(project(head), textured(swell(), 0.42)),
+    new Mesh(project(head), textured(swell(), 0.42, undefined, true)),
     scalp(),
-    new Mesh(project(neckGeometry(skin), true), textured(swell())),
+    new Mesh(project(neckGeometry(), true), textured(swell())),
     forearm(project(handGeometry('left', hand), true)),
     forearm(project(handGeometry('right', hand), true)),
     hair()

@@ -1,9 +1,12 @@
-import { Color, Scene, WebGPURenderer } from 'three/webgpu'
+import { Color, MathUtils, Scene, WebGPURenderer } from 'three/webgpu'
 import './styles.css'
 import { CameraRig, FreeCamera, view } from './camera'
 import { PAINTING, loadPainting } from './painting'
-import { settings } from './settings'
+import { Picture } from './post'
+import { settings, tempo } from './settings'
+import { blow, pollen } from './scene/air'
 import { banks } from './scene/banks'
+import { dragonflies } from './scene/dragonflies'
 import { Drifters } from './scene/drifters'
 import { flowers } from './scene/flowers'
 import { ophelia3d } from './scene/ophelia'
@@ -24,7 +27,7 @@ async function start() {
   const intro = new Intro(query.has('still') || query.has('direct'))
   await intro.prepare()
   await intro.step(0)
-  const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: query.has('webgl') })
+  const renderer = new WebGPURenderer({ canvas, antialias: false, forceWebGL: query.has('webgl') })
   await Promise.all([renderer.init(), loadPainting()])
 
   await intro.step(1)
@@ -44,8 +47,10 @@ async function start() {
   const blooms = flowers()
   blooms.name = 'flowers'
   drifters.mesh.name = 'petals'
-  scene.add(blooms, above(drifters.mesh))
+  const insects = dragonflies()
+  scene.add(blooms, above(drifters.mesh), above(insects.group), above(pollen()))
   const structure = createStructure(scene), free = new FreeCamera(rig, canvas)
+  const picture = new Picture(renderer, scene, rig.camera)
 
   const refreshCompare = createCompare(stage)
   const resize = () => {
@@ -62,7 +67,9 @@ async function start() {
 
   const animate = (time: number) => {
     settings.time.value = time
+    blow(time)
     drifters.update(time)
+    insects.update(time)
   }
 
   const backend = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL 2'
@@ -71,25 +78,27 @@ async function start() {
   if (query.has('still')) {
     // Single frames on demand, used to check the framing against the painting.
     Object.assign(window, {
-      still: async (time = 0, yaw = 0, pitch = 0, life = 1) => {
+      still: async (time = 0, yaw = 0, pitch = 0, life = 1, mood = life) => {
         settings.life.value = life
+        settings.mood.value = mood
         rig.set(yaw, pitch)
         animate(time)
         const { zoom, eye } = window as unknown as { zoom?: [number, number, number]; eye?: number[] }
         if (eye) {
           // From anywhere in the set: position and target.
           free.camera.position.fromArray(eye)
+          if (eye.length > 6) free.camera.up.set(eye[6], eye[7], eye[8])
           free.camera.lookAt(eye[3], eye[4], eye[5])
-          return renderer.render(scene, free.camera)
+          return picture.render(free.camera)
         }
         if (zoom) {
           const [x, y, w] = zoom
           rig.camera.aspect = PAINTING.aspect
           rig.camera.setViewOffset(PAINTING.width, PAINTING.height, x, y, w, (w * stage.clientHeight) / stage.clientWidth)
         }
-        renderer.render(scene, rig.camera)
+        picture.render(rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer, structure
+      settings, compare, refreshCompare, scene, renderer, structure, picture
     })
     return
   }
@@ -129,7 +138,7 @@ async function start() {
     rig.aim((2 * (e.clientX - box.left)) / box.width - 1, 1 - (2 * (e.clientY - box.top)) / box.height)
   })
   document.documentElement.addEventListener('pointerleave', () => rig.aim(0, 0))
-  await renderer.compileAsync(scene, rig.camera)
+  await picture.compile(rig.camera)
   let first = true, dirty = true
   addEventListener('resize', () => { dirty = true })
   let clock = 0, last = performance.now()
@@ -137,13 +146,16 @@ async function start() {
     const delta = Math.min(0.1, (now - last) / 1000)
     last = now
     settings.life.value = intro.life
-    clock += delta * settings.life.value
+    // Beams, pollen and dragonflies come in slowly once the frame is open.
+    if (!opening()) settings.mood.value = Math.min(1, settings.mood.value + delta / 7)
+    tempo.now = MathUtils.damp(tempo.now, tempo.speed, 3, delta)
+    clock += delta * settings.life.value * tempo.now
     // The scene stands still behind the painting until it starts to wake up.
     if (opening() && !dirty && settings.life.value === 0) return
     dirty = false
     rig.step(delta)
     animate(clock)
-    renderer.render(scene, free.step(delta))
+    picture.render(free.step(delta))
     if (first) {
       first = false
       intro.finish(() => sound.start()).catch(console.error)

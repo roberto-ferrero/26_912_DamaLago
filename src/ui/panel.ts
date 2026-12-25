@@ -15,6 +15,7 @@ export function createPanel(refresh: { compare: () => void; volume: () => void }
   river.add(water.refraction, 'value', 0, 2, 0.01).name('Refraction')
   river.add(water.reflection, 'value', 0, 1.5, 0.01).name('Reflections')
   river.add(water.glints, 'value', 0, 1.5, 0.01).name('Glints')
+  river.add(water.foam, 'value', 0, 1.5, 0.01).name('Foam and wake')
   river.add(water.caustics, 'value', 0, 1.5, 0.01).name('Light on the bed')
 
   const life = gui.addFolder('Movement')

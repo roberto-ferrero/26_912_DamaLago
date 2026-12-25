@@ -7,6 +7,7 @@ export const settings = {
   life: uniform(1),
   wind: uniform(0.5),
   water: {
+    foam: uniform(0.6),
     transparency: uniform(0.6),
     flow: uniform(0.16),
     ripples: uniform(0.5),

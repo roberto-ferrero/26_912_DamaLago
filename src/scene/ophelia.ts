@@ -1,5 +1,5 @@
 import { Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, Texture, Vector3, type BufferGeometry } from 'three/webgpu'
-import { attribute, cos, mix, normalWorld, positionLocal, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, cos, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
 import { settings } from '../settings'
 import { PAINTING, archTop, image, onWater, pick, toPixel } from '../painting'
 import { smooth } from '../random'
@@ -7,7 +7,8 @@ import { build, path } from './geometry'
 import { embroideryTexture } from './embroidery'
 import { coverage, hair, handGeometry, headGeometry, neckGeometry, scalp } from './head'
 import { halfSunk } from './river'
-import { light, noise, wet, type N } from './materials'
+import { light, noise, swell, wet, type N } from './materials'
+import { torsoGeometry } from './torso'
 
 const { time, life, ophelia } = settings
 
@@ -69,7 +70,6 @@ function cloth(outline: [number, number][], centre: [number, number], height: (s
 export const SKIRT: [number, number][] = [[905, 1050], [900, 1020], [950, 955], [1010, 885], [1090, 842], [1210, 822], [1400, 826], [1560, 845], [1700, 890], [1800, 945], [1888, 1030], [1890, 1085], [1810, 1112], [1735, 1125], [1745, 1160], [1680, 1172], [1560, 1148], [1440, 1110], [1250, 1085], [1080, 1080], [960, 1068]]
 const VEIL: [number, number][] = [[1420, 840], [1560, 826], [1720, 850], [1880, 872], [1985, 905], [2030, 980], [2000, 1070], [1910, 1118], [1800, 1140], [1600, 1130], [1450, 1080]]
 const HAIR: [number, number][] = [[380, 800], [440, 768], [520, 748], [660, 742], [800, 750], [910, 790], [960, 850], [930, 900], [800, 940], [690, 985], [580, 1010], [470, 1000], [395, 965], [370, 890]]
-const BODICE: [number, number][] = [[562, 925], [588, 872], [640, 835], [705, 816], [785, 820], [822, 846], [850, 885], [960, 905], [1000, 950], [940, 1000], [860, 1000], [740, 965], [640, 962], [580, 948]]
 
 /** Silver-gold scrolls stitched on the cloth, inside an area given in painting pixels. */
 let stitches: Texture
@@ -93,6 +93,8 @@ const folds = (x: number, y: number) => {
 /** Cloth whose rim melts into the water. It is drawn before the surface, which refracts it. */
 function dissolved(g: BufferGeometry, material: MeshBasicNodeMaterial, order = 2) {
   material.transparent = true
+  // What has melted away must not hide the hair behind it.
+  material.alphaTest = 0.03
   material.opacityNode = attribute('shown', 'float') as N
   const mesh = new Mesh(g, material)
   mesh.renderOrder = order
@@ -102,32 +104,39 @@ function dissolved(g: BufferGeometry, material: MeshBasicNodeMaterial, order = 2
 /** The arms are lost in the dark water a few centimetres under the surface. */
 function forearm(g: BufferGeometry) {
   const p = g.getAttribute('position')
-  g.setAttribute('shown', new Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => smooth(-0.055, -0.004, p.getY(i)) ** 1.5), 1))
-  return dissolved(g, textured(undefined, 0.42))
+  const at = g.getAttribute('uv')
+  g.setAttribute('shown', new Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => {
+    const x = at.getX(i) * PAINTING.width, wrist = x < 800 ? smooth(752, 728, x) : 1
+    return smooth(-0.055, -0.004, p.getY(i)) ** 1.5 * wrist
+  }), 1))
+  return dissolved(g, textured(swell(), 0.42))
 }
 
 export function ophelia3d() {
   const group = new Group()
   const ripple = sin(positionLocal.x.mul(9).sub(time.mul(1.7)).add(positionLocal.z.mul(5))).mul(0.008).add(sin(positionLocal.x.mul(21).sub(time.mul(2.9))).mul(0.003))
-  const flowing = positionLocal.add(vec3(0, ripple, cos(positionLocal.x.mul(6).sub(time.mul(1.3))).mul(0.005)).mul(life))
+  const flowing = swell(positionLocal.add(vec3(0, ripple, cos(positionLocal.x.mul(6).sub(time.mul(1.3))).mul(0.005)).mul(life)))
 
   const skirt = cloth(SKIRT, [1400, 985], (s, x, y) => 0.14 * (1 - s ** 2.2) - 0.03 + folds(x, y) * (0.35 + 0.65 * s), new Color('#a08a70'))
-  const bodice = cloth(BODICE, [715, 885], s => 0.085 * (1 - s ** 2.4) - 0.015, new Color('#8c7a5c'))
+  const bodice = torsoGeometry(new Color('#8c7a5c'))
   // The hem spreads under the surface, downstream of the skirt.
   const veil = cloth(VEIL, [1660, 975], (s, x, y) => -0.022 - 0.05 * s + 0.006 * Math.sin(x * 0.03 + y * 0.04), new Color('#5d5145'), 0.75)
-  const drifting = positionLocal.add(vec3(0, sin(positionLocal.x.mul(8).sub(time.mul(1.4)).add(positionLocal.z.mul(6))).mul(0.014), sin(positionLocal.x.mul(5).sub(time.mul(1.1))).mul(0.016)).mul(life))
+  const drifting = swell(positionLocal.add(vec3(0, sin(positionLocal.x.mul(8).sub(time.mul(1.4)).add(positionLocal.z.mul(6))).mul(0.014), sin(positionLocal.x.mul(5).sub(time.mul(1.1))).mul(0.016)).mul(life)))
+  const chest = dissolved(bodice, textured(swell(), 0.35, embroidery([540, 800], [840, 965], 360)))
+  // It melts away with the depth it has at each moment, as the swell lifts it and lets it sink.
+  chest.material.opacityNode = (attribute('shown', 'float') as N).mul(smoothstep(-0.045, 0.008, positionWorld.y))
   group.add(
     dissolved(skirt, textured(flowing, 0.5, embroidery([1080, 895], [1820, 1075], 620))),
-    dissolved(bodice, textured(undefined, 0.35, embroidery([540, 800], [840, 965], 360)))
+    chest
   )
   const veiled = dissolved(veil, textured(drifting), 1)
 
-  const skin = new Color('#d2a981'), hand = new Color('#c4915f')
+  const skin = new Color('#d4b084'), hand = new Color('#c4915f')
   const head = headGeometry()
   group.add(
-    new Mesh(project(head), textured(undefined, 0.42)),
-    scalp(head),
-    new Mesh(project(neckGeometry(skin), true), textured()),
+    new Mesh(project(head), textured(swell(), 0.42)),
+    scalp(),
+    new Mesh(project(neckGeometry(skin), true), textured(swell())),
     forearm(project(handGeometry('left', hand), true)),
     forearm(project(handGeometry('right', hand), true)),
     hair()
@@ -137,7 +146,7 @@ export function ophelia3d() {
   const share = mass.getAttribute('coverage'), at = mass.getAttribute('uv'), c = new Color()
   for (let i = 0; i < share.count; i++) {
     pick(at.getX(i) * PAINTING.width, (1 - at.getY(i)) * PAINTING.height, c)
-    share.setX(i, share.getX(i) * smooth(0.16, 0.07, c.r))
+    share.setX(i, share.getX(i) * smooth(0.16, 0.07, c.r) * smooth(1.05, 1.3, c.r / (c.g + 0.004)))
   }
   const all = new Group()
   all.add(veiled, dissolved(mass, textured(drifting), 1), halfSunk(group))

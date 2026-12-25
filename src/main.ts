@@ -37,8 +37,7 @@ async function start() {
   await intro.step(3)
   scene.add(river())
   await intro.step(4)
-  const ophelia = ophelia3d()
-  scene.add(ophelia)
+  scene.add(ophelia3d())
   await intro.step(5)
   const drifters = new Drifters()
   scene.add(flowers(), above(drifters.mesh))
@@ -57,11 +56,7 @@ async function start() {
 
   const animate = (time: number) => {
     settings.time.value = time
-    const float = settings.life.value * settings.ophelia.float.value
     drifters.update(time)
-    ophelia.position.y = 0.006 * float * Math.sin(time * 0.9)
-    ophelia.rotation.x = 0.008 * float * Math.sin(time * 0.62)
-    ophelia.rotation.z = 0.003 * float * Math.sin(time * 0.47)
   }
 
   const backend = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL 2'

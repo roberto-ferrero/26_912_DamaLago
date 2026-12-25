@@ -72,6 +72,16 @@ export function submerged(color: N): N {
   return (mix as N)(deepWater, lit, filter)
 }
 
+/**
+ * The river lifts and rocks whatever floats on it. Everything that belongs to Ophelia goes
+ * through this one wave, so head, neck, back and dress follow each other without coming apart.
+ */
+export function swell(p: N = positionLocal): N {
+  const lift = sin(p.x.mul(3.6).sub(time.mul(1.5))).mul(0.015).add(sin(p.x.mul(8.5).add(p.z.mul(4)).sub(time.mul(2.5))).mul(0.005))
+  const drag = sin(p.x.mul(2.7).sub(time.mul(1.05)).add(0.7)).mul(0.02)
+  return p.add(vec3(0, lift, drag).mul(life).mul(settings.ophelia.float))
+}
+
 /** Sway for anything that grows; `reach` limits it near the roots. */
 export function sway(strength: number, reach: N = float(1)): N {
   const p = positionLocal

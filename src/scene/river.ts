@@ -1,12 +1,14 @@
 import { Color, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, cameraPosition, max, mix, normalWorld, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, texture, vec2, vec3, viewportSharedTexture } from 'three/tsl'
+import { attribute, cameraPosition, exp, max, mix, normalWorld, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, texture, vec2, vec3, viewportSharedTexture } from 'three/tsl'
 import { settings } from '../settings'
 import { inside, onWater, pick, pixelSize } from '../painting'
 import { random } from '../random'
 import { build, instances, leaf, type Placement } from './geometry'
 import { drift, light, noise, wet, type N } from './materials'
-import { bankEdge, nearIris } from './banks'
+import { bankEdge } from './banks'
+import { FIELD, currentTexture } from './current'
+import { nearIris } from './irises'
 import { SKIRT } from './ophelia'
 
 const { time, life, water } = settings
@@ -15,27 +17,48 @@ const SURFACE = 10
 const cheek = onWater(505, 925)
 /** The surface itself: refraction, reflection and the pattern that shows the current. */
 function surface() {
-  const p = positionWorld.xz
+  const place = positionWorld.xz
+  // Coordinates that follow the current: the pattern parts at her head and closes behind the dress.
+  const map = currentTexture(), at = place.sub(vec2(FIELD.x, FIELD.z)).div(vec2(FIELD.width, FIELD.depth))
+  const field: N = texture(map, at)
+  const wake: N = field.b.mul(life), gap: N = field.a
+  const bent: N = place.add(field.rg)
+  const meander: N = sin(bent.x.mul(6).sub(drift.mul(6)) as N)
+  const p: N = bent.add(vec2(0, meander.mul(wake).mul(0.045)))
+  // Ripples that ring the body and die out within a hand's breadth.
+  const reach = 0.022, away: N = vec2((texture(map, at.add(vec2(reach / FIELD.width, 0))) as N).a.sub(gap), (texture(map, at.add(vec2(0, reach / FIELD.depth))) as N).a.sub(gap)).div(reach)
+  const ring: N = away.mul(sin(gap.mul(58).sub(time.mul(2)))).mul(exp(gap.div(-0.09))).mul(life).mul(water.foam).mul(0.3)
   const a = texture(noise, p.mul(vec2(0.55, 1.5)).sub(vec2(drift.mul(0.55), 0)))
   const b = texture(noise, p.mul(vec2(1.25, 3.1)).sub(vec2(drift.mul(1.7), time.mul(0.004))).add(0.37))
   const c = texture(noise, p.mul(vec2(3.1, 6.3)).sub(vec2(drift.mul(4.6), time.mul(-0.006))).add(0.71))
-  const slope = a.rg.sub(0.5).add(b.rg.sub(0.5).mul(0.7)).add(c.rg.sub(0.5).mul(0.35)).mul(water.ripples)
+  const slope = a.rg.sub(0.5).add(b.rg.sub(0.5).mul(0.7)).add(c.rg.sub(0.5).mul(0.35)).mul(wake.mul(0.9).add(1)).mul(water.ripples).add(ring)
   const normal = vec3(slope.x.negate(), 1.6, slope.y.negate()).normalize()
   const view = cameraPosition.sub(positionWorld).normalize()
 
-  const behind = viewportSharedTexture(screenUV.add(slope.sub(c.rg.sub(0.5).mul(water.ripples).mul(0.25)).mul(vec2(0.02, 0.03)).mul(water.refraction)))
+  const behind = viewportSharedTexture(screenUV.add(slope.sub(ring.mul(0.6)).sub(c.rg.sub(0.5).mul(water.ripples).mul(0.25)).mul(vec2(0.02, 0.03)).mul(water.refraction)))
   const mirror = reflector({ resolutionScale: 0.5 })
   mirror.uvNode = mirror.uvNode!.add(slope.mul(vec2(0.05, 0.12)))
 
   const fresnel = pow(max(normal.dot(view), 0).oneMinus(), 4).mul(1.15).add(0.03).mul(water.reflection).clamp(0, 1)
   // The hair shades the water beside her cheek, which would otherwise mirror the face.
-  const shaded = smoothstep(0.1, 0.3, p.sub(vec2(cheek.x, cheek.z)).length()).mul(0.9).add(0.1)
+  const shaded = smoothstep(0.1, 0.3, place.sub(vec2(cheek.x, cheek.z)).length()).mul(0.9).add(0.1)
   const glint = pow(max(reflect(view.negate(), normal).dot(light), 0), 90).mul(water.glints)
   const lines = texture(noise, p.mul(vec2(0.5, 0.55)).add(slope.mul(0.06)).sub(vec2(drift.mul(0.5), 0))).a
-  const streaks = smoothstep(0.48, 0.85, lines).mul(smoothstep(0.36, 0.66, b.b)).mul(water.glints).mul(life.mul(0.14).add(0.06))
+  const streaks = smoothstep(0.48, 0.85, lines).mul(smoothstep(0.36, 0.66, b.b)).mul(water.glints).mul(life.mul(0.14).add(0.06)).mul(smoothstep(0.01, 0.16, gap))
+
+  // Foam: patches and fine threads, torn by the same noise that travels with the current.
+  const patches: N = texture(noise, p.mul(vec2(1.7, 5.2)).sub(vec2(drift.mul(1.7), 0))).b
+  const cells: N = texture(noise, p.mul(vec2(5.5, 11)).sub(vec2(drift.mul(5.5), 0))).b
+  const threads: N = smoothstep(0.05, 0.008, cells.add(patches.mul(0.6)).sub(0.8).abs())
+  // Bubbles do not stretch with the current: they break up what would be a film where it stands still.
+  const bubbles: N = texture(noise, place.mul(vec2(9, 15)).sub(vec2(drift.mul(3), 0))).b
+  const clots: N = smoothstep(0.58, 0.74, cells.mul(0.45).add(patches.mul(0.25)).add(bubbles.mul(0.3)).add(wake.mul(0.07))).mul(smoothstep(0.36, 0.62, bubbles).mul(0.8).add(0.2))
+  const contact: N = smoothstep(0.04, 0.006, gap).mul(smoothstep(0.45, 0.6, bubbles)).mul(life)
+  const foam: N = threads.mul(0.6).add(clots.mul(0.42)).mul(smoothstep(0.03, 0.55, wake)).add(contact.mul(0.3)).mul(smoothstep(0, 0.014, gap)).mul(water.foam).clamp(0, 0.85)
 
   const material = new MeshBasicNodeMaterial({ transparent: true })
-  material.colorNode = mix((behind as N).rgb, (mirror as N).rgb, fresnel.mul(shaded)).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
+  const open: N = mix((behind as N).rgb, (mirror as N).rgb, fresnel.mul(shaded)).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
+  material.colorNode = mix(open, vec3(0.5, 0.52, 0.45), foam)
   const mesh = new Mesh(new PlaneGeometry(14, 7), material)
   mesh.rotation.x = -Math.PI / 2
   mesh.position.z = -0.2
@@ -153,7 +176,8 @@ export function above(object: Object3D) {
   object.traverse(o => {
     if (!(o instanceof Mesh)) return
     o.material.transparent = true
-    o.renderOrder = SURFACE + 10
+    // Things with a melted rim go last, over what shows through it.
+    o.renderOrder = SURFACE + 10 + (o.renderOrder > 0 ? 1 : 0)
   })
   return object
 }

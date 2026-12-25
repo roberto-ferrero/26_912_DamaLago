@@ -1,9 +1,10 @@
-import { Color, Euler, Group, Quaternion } from 'three/webgpu'
+import { Color, Euler, Group, Mesh, Quaternion } from 'three/webgpu'
 import { positionLocal, sin, vec3 } from 'three/tsl'
 import { settings } from '../settings'
 import { atDepth, onWater, pick, pixelSize } from '../painting'
 import { random } from '../random'
-import { build, instances, leaf, merge, type Placement } from './geometry'
+import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
+import { above } from './river'
 import { painted, sway, type N } from './materials'
 
 /** Open flower facing +z, 1 unit across, with a coloured heart. */
@@ -54,6 +55,12 @@ const petal = (position: N) => {
   return material
 }
 
+const STEMS: [number, number][][] = [
+  [[500, 1010], [550, 1006], [610, 996]], [[800, 890], [860, 900], [935, 908]], [[870, 975], [930, 962], [1005, 958]], [[900, 985], [960, 968], [1030, 952]],
+  [[1310, 1002], [1350, 1004], [1385, 995], [1410, 1022], [1440, 1057]], [[1440, 1050], [1470, 1046], [1500, 1053]], [[755, 965], [800, 955], [850, 958]],
+  [[1800, 1190], [1870, 1183], [1965, 1194]], [[1812, 1204], [1880, 1228], [1948, 1245]], [[1850, 1200], [1920, 1202], [2010, 1212]], [[1520, 792], [1620, 806], [1745, 822]], [[1470, 1108], [1490, 1118], [1505, 1108]]
+]
+
 export function flowers() {
   const r = random(29), group = new Group()
   const facing = (tilt: number, spread: number) => new Quaternion().setFromEuler(new Euler(tilt + r.spread(spread), r.spread(spread), r.range(0, 6.3), 'YXZ'))
@@ -82,18 +89,22 @@ export function flowers() {
   for (const petals of new Set(FLOATING.map(f => f[4]))) {
     const list = FLOATING.filter(f => f[4] === petals).map(([x, y, size, tone]): Placement => {
       const position = onWater(x, y, 0.014)
-      return { position, rotation: facing(-0.65, 0.4), scale: pixelSize(position) * size * 1.1, color: new Color(tone) }
+      return { position, rotation: facing(-0.75, 0.75), scale: pixelSize(position) * size * r.range(0.85, 1.1), color: new Color(tone) }
     })
-    group.add(instances(flower(petals, petals === 4 ? '#1c1418' : '#c79a2a'), float, list))
+    group.add(instances(flower(petals, petals === 4 ? '#1c1418' : '#c79a2a', petals === 4 ? 0.42 : 0.3), float, list))
   }
 
   // Garland of violets at the collar.
+  const stems = STEMS.map(line => tube(path(line.map(([x, y]) => onWater(x, y, 0.007)), 14), t => 0.0022 * (1.2 - 0.6 * t), () => new Color('#55702f').multiplyScalar(r.range(0.6, 1.1)), 5))
+  const stalk = painted({ position: bob, contrast: 0.3 })
+  stalk.vertexColors = true
+  group.add(new Mesh(merge(stems), stalk))
   const violets: Placement[] = [], collar = [[574, 888], [592, 876], [610, 866], [628, 857], [643, 846], [652, 834], [655, 824]] as const
   for (let i = 0; i < 20; i++) {
     const f = r.next() * (collar.length - 1), k = Math.min(collar.length - 2, Math.floor(f)), t = f - k
     const x = collar[k][0] + (collar[k + 1][0] - collar[k][0]) * t, y = collar[k][1] + (collar[k + 1][1] - collar[k][1]) * t
     const position = onWater(x + r.spread(5), y + r.spread(4), 0.058 + 0.02 * r.next())
-    violets.push({ position, rotation: facing(-0.5, 0.9), scale: pixelSize(position) * r.range(9, 15), color: new Color('#4a3a78').multiplyScalar(r.range(0.6, 1.2)) })
+    violets.push({ position, rotation: facing(-0.5, 0.9), scale: pixelSize(position) * r.range(7, 11), color: new Color('#3d3262').multiplyScalar(r.range(0.5, 1.15)) })
   }
   group.add(instances(flower(5, '#241a3a'), float, violets))
 
@@ -111,15 +122,20 @@ export function flowers() {
   // Leaf rosettes at the bottom edge and the forget-me-not cushion on the right bank.
   const greens: Placement[] = [], c = new Color()
   for (const [x, y, n] of [[245, 1330, 11], [430, 1335, 13], [545, 1300, 15], [590, 1340, 12], [120, 1400, 10], [700, 1420, 12], [900, 1450, 12], [1500, 1470, 12]] as const) {
-    for (let i = 0; i < n; i++) {
-      const position = onWater(x + r.spread(24), y + r.spread(12), 0.02), a = r.spread(1.35)
-      greens.push({ position, rotation: new Quaternion().setFromEuler(new Euler(-0.75 + r.spread(0.7), r.spread(1.2), a, 'YXZ')), scale: pixelSize(position) * r.range(36, 68), color: c.set('#6f8a58').multiplyScalar(r.range(0.55, 1.05)).clone() })
+    for (let i = 0; i < n * 3; i++) {
+      const position = onWater(x + r.spread(52), y + r.spread(26), 0.01 + 0.03 * r.next()), a = r.spread(1.45)
+      greens.push({ position, rotation: new Quaternion().setFromEuler(new Euler(-0.75 + r.spread(0.7), r.spread(1.2), a, 'YXZ')), scale: pixelSize(position) * r.range(24, 50), color: c.set(r.pick(['#6f8a58', '#7c8f66', '#58743f', '#8b9a6a'])).multiplyScalar(r.range(0.55, 1.05)).clone() })
     }
+  }
+  // Foliage among the loose flowers of her garland.
+  for (const [x, y, n, wide] of [[850, 1020, 16, 60], [900, 975, 14, 50], [1000, 965, 18, 50], [840, 900, 12, 60], [600, 990, 12, 50], [740, 962, 9, 30], [1440, 1030, 8, 40], [1880, 1195, 14, 70], [590, 895, 14, 40], [1620, 803, 10, 90]] as const) for (let i = 0; i < n; i++) {
+    const position = onWater(x + r.spread(wide), y + r.spread(14), 0.008 + 0.008 * r.next())
+    greens.push({ position, rotation: new Quaternion().setFromEuler(new Euler(-1.25 + r.spread(0.3), r.spread(0.5), r.range(0, 6.3), 'YXZ')), scale: pixelSize(position) * r.range(12, 30), color: c.set(r.pick(['#5a7a3a', '#6f8a58', '#3f5a2a'])).multiplyScalar(r.range(0.5, 1)).clone() })
   }
   for (let i = 0; i < 520; i++) {
     const x = r.range(1820, 2300), y = r.range(625, 750), position = atDepth(x, y, -0.68 + r.spread(0.1))
     greens.push({ position, rotation: facing(0, 0.8), scale: pixelSize(position) * r.range(26, 46), color: pick(x, y, c).lerp(new Color('#3f6b2c'), 0.35).multiplyScalar(r.range(0.8, 1.2)).clone() })
   }
   group.add(instances(leaf(0.27, 0.5, 0.12), painted({ position: sway(0.01), contrast: 0.3 }), greens))
-  return group
+  return above(group)
 }

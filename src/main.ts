@@ -4,9 +4,10 @@ import { CameraRig } from './camera'
 import { PAINTING, loadPainting } from './painting'
 import { settings } from './settings'
 import { banks } from './scene/banks'
+import { Drifters } from './scene/drifters'
 import { flowers } from './scene/flowers'
 import { ophelia3d } from './scene/ophelia'
-import { river } from './scene/river'
+import { above, river } from './scene/river'
 import { compare, createCompare } from './ui/compare'
 import { Intro } from './ui/intro'
 import { createPanel } from './ui/panel'
@@ -39,7 +40,8 @@ async function start() {
   const ophelia = ophelia3d()
   scene.add(ophelia)
   await intro.step(5)
-  scene.add(flowers())
+  const drifters = new Drifters()
+  scene.add(flowers(), above(drifters.mesh))
 
   const refreshCompare = createCompare(stage)
   const resize = () => {
@@ -55,6 +57,7 @@ async function start() {
   const animate = (time: number) => {
     settings.time.value = time
     const float = settings.life.value * settings.ophelia.float.value
+    drifters.update(time)
     ophelia.position.y = 0.006 * float * Math.sin(time * 0.9)
     ophelia.rotation.x = 0.008 * float * Math.sin(time * 0.62)
     ophelia.rotation.z = 0.003 * float * Math.sin(time * 0.47)

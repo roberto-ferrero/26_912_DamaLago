@@ -18,6 +18,7 @@ export function createPanel(refresh: { compare: () => void }, backend: string) {
 
   const life = gui.addFolder('Movement')
   life.add(settings.wind, 'value', 0, 2, 0.01).name('Wind')
+  life.add(settings.petals, 'value', 0, 1, 0.01).name('Falling petals')
   life.add(settings.ophelia.float, 'value', 0, 2, 0.01).name('Ophelia floats')
 
   const look = gui.addFolder('Look')

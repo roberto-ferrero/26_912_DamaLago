@@ -4,6 +4,7 @@ import { archTop, atDepth, onWater, pick, pixelSize, toPixel } from '../painting
 import { curve, random, smooth } from '../random'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { painted, sway } from './materials'
+import { above, halfSunk, smoothSphere } from './river'
 import { project, textured } from './ophelia'
 
 /** Far waterline, authored as painting pixels: [x, y]. */
@@ -16,6 +17,40 @@ const bankHeight = (x: number, z: number) => {
   return d < 0 ? -0.5 * smooth(0, 0.4, -d) : 0.34 * smooth(0, 0.35, d) + 0.2 * smooth(0.2, 1.6, d) + 0.03 * Math.sin(x * 9 + z * 5) * smooth(0, 0.2, d)
 }
 
+/** Earth and moss stay dark even where the painting has flowers or light leaves. */
+const calm = (c: Color) => {
+  const luma = c.r * 0.3 + c.g * 0.6 + c.b * 0.1
+  return luma > 0.13 ? c.multiplyScalar(0.13 / luma) : c
+}
+
+/** Mossy stones and grass that hide the line where the bank meets the river. */
+function fringe() {
+  const r = random(43), stones: Placement[] = [], grass: Placement[] = [], c = new Color()
+  const turn = (x: number, y: number, z: number) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'))
+  for (let i = 0; i < 260; i++) {
+    const x = r.range(-3.8, 3.8), z = bankEdge(x) + r.range(-0.22, 0.05), size = 0.02 + 0.09 * r.next() ** 2.4
+    c.set(r.pick(['#3a3020', '#4a3a28', '#2f3318', '#55452f'])).multiplyScalar(r.range(0.7, 1.2))
+    stones.push({ position: new Vector3(x, Math.max(-0.01, bankHeight(x, z)) + size * 0.15, z), rotation: turn(r.spread(0.3), r.range(0, 6.3), r.spread(0.3)), scale: new Vector3(size * 1.3, size * 0.7, size), color: c.clone() })
+  }
+  for (let i = 0; i < 9000; i++) {
+    const x = r.range(-3.8, 3.8), z = bankEdge(x) - 0.55 * r.next() ** 1.6 + 0.03, position = new Vector3(x, Math.max(-0.01, bankHeight(x, z)), z)
+    const q = toPixel(position)
+    // The fallen trunk stays clear.
+    if (q.x > 330 && q.x < 1130) continue
+    calm(pick(q.x + r.spread(30), q.y - r.range(0, 60), c)).lerp(new Color(r.pick(['#33481a', '#4a5a20', '#5a4a22'])), 0.5).multiplyScalar(r.range(0.7, 1.7))
+    grass.push({ position, rotation: turn(r.spread(0.5), r.spread(1.2), r.spread(0.9)), scale: r.range(0.035, 0.12), color: c.clone() })
+  }
+  const rock = smoothSphere(3), p = rock.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + 0.14 * Math.sin(x * 3.1 + z * 2) + 0.12 * Math.sin(y * 3.7 + x)
+    p.setXYZ(i, x * d, y * d, z * d)
+  }
+  rock.computeVertexNormals()
+  const group = new Group()
+  group.add(instances(rock, painted({ contrast: 0.7, grain: 0.8 }), stones), instances(leaf(0.16, 0.35, 0.2), painted({ position: sway(0.012), contrast: 0.3 }), grass))
+  return group
+}
+
 function ground() {
   const g = new PlaneGeometry(9.6, 4, 220, 90)
   g.rotateX(-Math.PI / 2)
@@ -26,7 +61,7 @@ function ground() {
     p.setY(i, bankHeight(p.getX(i), p.getZ(i)))
     v.fromBufferAttribute(p, i)
     const q = toPixel(v)
-    pick(q.x + r.spread(14), Math.min(q.y, 760) + r.spread(8), c).multiplyScalar(0.72)
+    calm(pick(q.x + r.spread(14), Math.min(q.y, 760) + r.spread(8), c)).multiplyScalar(0.72)
     colors.push(c.r, c.g, c.b)
   }
   const mesh = build(Array.from(p.array), Array.from(g.getIndex()!.array), colors)
@@ -66,7 +101,7 @@ function leaves() {
   const r = random(11)
   const broad: Placement[] = [], slender: Placement[] = []
   const c = new Color()
-  for (let i = 0; i < 74000; i++) {
+  for (let i = 0; i < 92000; i++) {
     const px = r.range(-1000, 3000), low = curve(SKIRT, px)
     const py = r.range(-760, low)
     // The rose bush on the right bulges over the water; the willow side stays back.
@@ -86,7 +121,7 @@ function leaves() {
     if (luma > 0.55 && px > 1000) continue
     c.multiplyScalar(r.range(0.8, 1.28))
     const willow = px < 1010 || (px < 1180 && py < 110)
-    const size = pixelSize(position) * (willow ? r.range(20, 46) : r.range(15, 34)) * (1 + 0.5 * smooth(-1.6, -3.2, z))
+    const size = pixelSize(position) * (willow ? r.range(20, 46) : r.range(10, 29)) * (1 + 0.5 * smooth(-1.6, -3.2, z))
     const spin = willow ? r.range(-2.7, 2.7) : r.range(0, 6.28)
     ;(willow ? slender : broad).push({
       position,
@@ -167,15 +202,16 @@ function irises() {
   const r = random(17)
   const position: number[] = [], colors: number[] = [], index: number[] = []
   const all = BLADES.slice()
-  for (let i = 0; i < 46; i++) {
-    const x = i < 16 ? r.range(120, 390) : r.range(-900, 60)
-    all.push([x, r.range(1090, 1240), x + r.spread(170), r.range(640, 960), r.range(16, 32)])
+  for (let i = 0; i < 104; i++) {
+    const x = i < 62 ? r.range(95, 392) : r.range(-900, 60)
+    all.push([x, r.range(1090, 1240), x + r.spread(170), r.range(660, 1080), r.range(9, 24)])
   }
   const c = new Color(), low = new Color('#16240a'), high = new Color('#64832c')
   for (const [bx, by, tx, ty, width] of all) {
     const base = onWater(bx, by, -0.12), z = base.z + r.spread(0.12)
     const tip = atDepth(tx, ty, z), size = width * pixelSize(base) * 0.5
     const tone = r.range(0.62, 1.15), lean = r.spread(0.05), twist = r.spread(0.7), start = position.length / 3, steps = 14
+    const dry = start > 0 && r.next() < 0.09
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, w = size * Math.min(1, 0.6 + t * 1.6) * Math.sqrt(Math.max(0, 1 - t ** 3.2))
       const x = base.x + (tip.x - base.x) * (t * 0.55 + 0.45 * t * t) + lean * Math.sin(t * Math.PI), y = base.y + (tip.y - base.y) * t
@@ -183,9 +219,10 @@ function irises() {
       const q = toPixel(new Vector3(x, y, z))
       const own = pick(q.x, q.y, new Color())
       c.copy(low).lerp(high, 0.25 + 0.55 * t).lerp(own, own.g > own.r * 1.05 ? 0.65 : 0.2)
+      if (dry) c.lerp(new Color('#7a5a26'), 0.75)
       for (const s of [-1, 0, 1]) {
         position.push(x + s * dx, y, z + s * dz + (s ? 0 : w * 0.35))
-        const f = tone * (s < 0 ? 0.72 : s > 0 ? 1.18 : 0.92)
+        const f = tone * (0.55 + 0.55 * t) * (s < 0 ? 0.72 : s > 0 ? 1.18 : 0.92)
         colors.push(c.r * f, c.g * f, c.b * f)
       }
       if (i < steps) for (const s of [0, 1]) {
@@ -201,6 +238,6 @@ function irises() {
 
 export function banks() {
   const group = new Group()
-  group.add(backdrop(), ground(), boughs(), leaves(), irises())
+  group.add(above(backdrop()), halfSunk(ground()), halfSunk(fringe()), halfSunk(boughs()), above(leaves()), halfSunk(irises()))
   return group
 }

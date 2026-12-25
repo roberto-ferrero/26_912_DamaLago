@@ -1,4 +1,5 @@
-import { Color, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
+import { Color, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attribute, cameraPosition, max, mix, normalWorld, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, texture, vec2, vec3, viewportSharedTexture } from 'three/tsl'
 import { settings } from '../settings'
 import { onWater, pick, pixelSize } from '../painting'
@@ -8,6 +9,7 @@ import { drift, light, noise, wet, type N } from './materials'
 import { bankEdge } from './banks'
 
 const { time, life, water } = settings
+const SURFACE = 10
 
 /** The surface itself: refraction, reflection and the pattern that shows the current. */
 function surface() {
@@ -19,27 +21,30 @@ function surface() {
   const normal = vec3(slope.x.negate(), 1.6, slope.y.negate()).normalize()
   const view = cameraPosition.sub(positionWorld).normalize()
 
-  const behind = viewportSharedTexture(screenUV.add(slope.mul(vec2(0.02, 0.03)).mul(water.refraction)))
+  const behind = viewportSharedTexture(screenUV.add(slope.sub(c.rg.sub(0.5).mul(water.ripples).mul(0.25)).mul(vec2(0.02, 0.03)).mul(water.refraction)))
   const mirror = reflector({ resolutionScale: 0.5 })
   mirror.uvNode = mirror.uvNode!.add(slope.mul(vec2(0.05, 0.12)))
 
   const fresnel = pow(max(normal.dot(view), 0).oneMinus(), 4).mul(1.15).add(0.03).mul(water.reflection).clamp(0, 1)
   const glint = pow(max(reflect(view.negate(), normal).dot(light), 0), 90).mul(water.glints)
   const lines = texture(noise, p.mul(vec2(0.5, 0.55)).add(slope.mul(0.06)).sub(vec2(drift.mul(0.5), 0))).a
-  const streaks = smoothstep(0.5, 0.85, lines).mul(smoothstep(0.4, 0.7, b.b)).mul(water.glints).mul(0.13)
+  const streaks = smoothstep(0.48, 0.85, lines).mul(smoothstep(0.36, 0.66, b.b)).mul(water.glints).mul(life.mul(0.14).add(0.06))
 
   const material = new MeshBasicNodeMaterial({ transparent: true })
   material.colorNode = mix((behind as N).rgb, (mirror as N).rgb, fresnel).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
   const mesh = new Mesh(new PlaneGeometry(14, 7), material)
   mesh.rotation.x = -Math.PI / 2
   mesh.position.z = -0.2
-  mesh.renderOrder = 10
+  mesh.renderOrder = SURFACE
   mesh.add(mirror.target)
   return mesh
 }
 
 export const bedHeight = (x: number, z: number) =>
   -0.36 + 0.05 * Math.sin(x * 1.7 + z) + 0.04 * Math.sin(z * 3.1 - x * 0.6) + 0.42 * Math.max(0, Math.min(1, (bankEdge(x) + 0.45 - z) / 0.6)) ** 2
+
+/** Sphere whose triangles share vertices, so that it can be deformed and stay smooth. */
+export const smoothSphere = (detail: number) => mergeVertices(new IcosahedronGeometry(1, detail).deleteAttribute('normal').deleteAttribute('uv'), 1e-4)
 
 /** Bed of a rainy woodland stream: silt, gravel and mossy stones. */
 function bed() {
@@ -53,14 +58,14 @@ function bed() {
   ground.computeVertexNormals()
   const w = positionWorld.xz
   const grain = texture(noise, w.mul(1.7)).b.add(texture(noise, w.mul(6.1)).b.mul(0.7))
-  group.add(new Mesh(ground, wet(mix(vec3(0.03, 0.018, 0.01), vec3(0.2, 0.13, 0.07), smoothstep(0.5, 1.2, grain)))))
+  group.add(new Mesh(ground, wet(mix(vec3(0.03, 0.018, 0.01), vec3(0.2, 0.13, 0.07), smoothstep(0.5, 1.2, grain)).mul(0.8))))
 
   const mottling = texture(noise, positionLocal.xz.mul(2.7).add(positionLocal.y.mul(1.9))).b
   const moss = smoothstep(0.45, 0.85, normalWorld.y).mul(smoothstep(0.42, 0.58, texture(noise, w.mul(0.9)).b))
   const tone = attribute('color', 'vec3') as N
-  const stone = tone.mul(mottling.mul(1.3).add(0.4)).mul(max(normalWorld.dot(light), 0).mul(0.85).add(0.3))
+  const stone = tone.mul(mottling.mul(1.3).add(0.4)).mul(max(normalWorld.dot(light), 0).mul(0.75).add(0.2))
   for (let shape = 0; shape < 4; shape++) {
-    const g = new IcosahedronGeometry(1, 3)
+    const g = smoothSphere(3)
     const q = g.getAttribute('position')
     const v = new Vector3(), c: number[] = []
     const seed = r.range(0, 50)
@@ -91,7 +96,7 @@ function bed() {
 
 /** Outline of the floating weed, in painting pixels. */
 const WEED: [number, number][][] = [
-  [[400, 1050], [640, 1062], [880, 1072], [1080, 1105], [1300, 1150], [1480, 1200], [1640, 1280], [1760, 1390], [1500, 1500], [900, 1480], [560, 1420], [620, 1240], [760, 1130], [420, 1140]],
+  [[400, 1050], [640, 1062], [880, 1072], [1080, 1105], [1300, 1150], [1480, 1200], [1640, 1280], [1730, 1370], [1700, 1450], [1540, 1470], [1400, 1540], [1180, 1510], [980, 1590], [800, 1500], [660, 1480], [590, 1380], [620, 1240], [760, 1130], [420, 1140]],
   [[1490, 790], [1620, 778], [1800, 772], [2100, 790], [2400, 800], [2400, 880], [2000, 868], [1820, 850], [1640, 822]],
   [[-300, 640], [60, 625], [300, 640], [640, 628], [860, 668], [1090, 690], [1080, 702], [640, 700], [200, 705], [-300, 700]]
 ]
@@ -107,15 +112,19 @@ export const inside = (poly: [number, number][], x: number, y: number) => {
 function weed() {
   const r = random(33)
   const list: Placement[] = []
-  const color = new Color()
+  const color = new Color(), moss = new Color('#3f5a12')
   const count = [15000, 3600, 2600]
   WEED.forEach((poly, k) => {
     const xs = poly.map(p => p[0]), ys = poly.map(p => p[1])
     for (let i = 0, tries = 0; i < count[k] && tries < 200000; tries++) {
       const x = r.range(Math.min(...xs), Math.max(...xs)), y = r.range(Math.min(...ys), Math.max(...ys))
-      if (!inside(poly, x + r.spread(26), y + r.spread(10))) continue
+      const below = y > 1360 ? 1 : 0
+      if (!inside(poly, x + r.spread(26 + 120 * below), y + r.spread(10 + 70 * below))) continue
       const position = onWater(x, y, -0.004 - 0.05 * r.next() ** 2)
-      pick(x, Math.min(y, 1350), color).multiplyScalar(r.range(0.82, 1.3))
+      // Below the frame the colours come from random spots of the painted weed.
+      below ? pick(r.range(850, 1450), r.range(1130, 1300), color) : pick(x, y, color)
+      if (color.g < color.r * 1.08 || color.b > color.g * 0.8) color.lerp(moss, 0.75)
+      color.multiplyScalar(r.range(0.82, 1.3))
       const size = pixelSize(position) * r.range(16, 46)
       list.push({
         position,
@@ -135,5 +144,31 @@ function weed() {
 export function river() {
   const group = new Group()
   group.add(bed(), weed(), surface())
+  return group
+}
+
+/**
+ * The surface shows, displaced, whatever was drawn before it. What stands above the
+ * water is therefore drawn after it, or its outline would leak into the ripples.
+ */
+export function above(object: Object3D) {
+  object.traverse(o => {
+    if (!(o instanceof Mesh)) return
+    o.material.transparent = true
+    o.renderOrder = SURFACE + 10
+  })
+  return object
+}
+
+/** For things half sunk in the river: a first copy, drawn before the surface, holds the sunken part. */
+export function halfSunk(object: Object3D) {
+  const group = new Group(), sunken = object.clone()
+  sunken.traverse(o => {
+    if (!(o instanceof Mesh)) return
+    o.material = o.material.clone()
+    o.material.maskNode = positionWorld.y.lessThan(0.004)
+    o.renderOrder = 2
+  })
+  group.add(sunken, above(object))
   return group
 }

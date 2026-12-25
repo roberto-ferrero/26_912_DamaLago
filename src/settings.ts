@@ -7,7 +7,7 @@ export const settings = {
   life: uniform(1),
   wind: uniform(0.5),
   water: {
-    transparency: uniform(0.55),
+    transparency: uniform(0.6),
     flow: uniform(0.16),
     ripples: uniform(0.5),
     refraction: uniform(0.5),
@@ -15,5 +15,6 @@ export const settings = {
     glints: uniform(0.45),
     caustics: uniform(0.5)
   },
+  petals: uniform(0.6),
   ophelia: { texture: uniform(0.75), float: uniform(0.5) }
 }

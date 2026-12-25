@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Ophelia by John Everett Millais</title>
+  <meta name="claude:search" content="A 3D version of John Everett Millais's painting Ophelia, built with Three.js. The painting blends into a living woodland stream; move the pointer to look around and open the control panel to change the water, the wind and the camera.">
+</head>
+<body class="opening">
+  <div id="premiere">
+    <div class="cover">
+      <h1><span>Ophelia</span> <small>by John Everett Millais</small></h1>
+      <p>An immersive journey into Millais’s 1851–52 painting</p>
+      <div class="gauge">
+        <div role="progressbar" aria-label="Loading the experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        <output></output>
+      </div>
+      <span id="musicHint" role="status">Click anywhere on the screen to start the experience with music.</span>
+    </div>
+    <div class="prints"><div id="print"><img alt="Ophelia, John Everett Millais, 1851–52"></div></div>
+  </div>
+  <div id="paintingFrame" aria-hidden="true"></div>
+  <header id="title"><strong>Ophelia</strong> by John Everett Millais</header>
+  <div class="credit">by <strong>Roberto Ferrero</strong> (<a href="https://www.robertoferrero.es/" target="_blank" rel="noopener noreferrer">www.robertoferrero.es</a>)</div>
+  <button id="sound" type="button" aria-pressed="false" title="Play music">Sound off</button>
+  <div id="audioChoice" role="group" aria-label="Start the experience" hidden>
+    <button id="withAudio" type="button">Play with sound</button>
+    <button id="withoutAudio" type="button">Continue muted</button>
+  </div>
+  <div id="cinemaBar">
+    <button id="togglePanel" type="button" aria-expanded="false" aria-keyshortcuts="I"><kbd aria-hidden="true">I</kbd><span>Show Control Panel</span></button>
+  </div>
+  <main id="stage" aria-label="Ophelia, an interactive painting">
+    <canvas id="scene" aria-label="Ophelia floating in a woodland stream. Move the pointer to look around."></canvas>
+  </main>
+  <p id="message" role="alert"></p>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

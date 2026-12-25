@@ -1,0 +1,84 @@
+import { Color, Float32BufferAttribute, Group, Mesh, Texture, Vector3, type BufferGeometry } from 'three/webgpu'
+import { attribute, cos, mix, normalWorld, positionLocal, sin, texture, uv, vec3 } from 'three/tsl'
+import { settings } from '../settings'
+import { PAINTING, archTop, image, onWater, toPixel } from '../painting'
+import { build, path } from './geometry'
+import { coverage, hair, handGeometry, headGeometry, neckGeometry } from './head'
+import { light, wet, type N } from './materials'
+
+const { time, life, ophelia } = settings
+
+let paint: Texture
+/** Matte cloth or skin; the painting can be blended in as its texture. */
+export function textured(position?: N, contrast = 0.35) {
+  if (!paint) {
+    paint = new Texture(image)
+    paint.colorSpace = 'srgb'
+    paint.anisotropy = 8
+    paint.needsUpdate = true
+  }
+  const shade = normalWorld.dot(light).mul(0.5).add(0.5).mul(contrast * 2).add(1 - contrast)
+  const own = (attribute('color', 'vec3') as N).mul(shade)
+  return wet(mix(own, texture(paint, uv()).rgb, ophelia.texture.mul(attribute('coverage', 'float') as N)), position)
+}
+
+/** UVs that place the painting on a geometry as seen from the resting camera. */
+export function project(g: BufferGeometry, skin = false) {
+  const p = g.getAttribute('position'), v = new Vector3(), out: number[] = []
+  for (let i = 0; i < p.count; i++) {
+    const q = toPixel(v.fromBufferAttribute(p, i))
+    out.push(q.x / PAINTING.width, 1 - q.y / PAINTING.height)
+  }
+  const mapped = build(Array.from(p.array), Array.from(g.getIndex()!.array), Array.from(g.getAttribute('color').array), Array.from(g.getAttribute('normal').array), out)
+  mapped.setAttribute('coverage', g.getAttribute('coverage') ?? new Float32BufferAttribute(coverage(mapped, skin), 1))
+  // Nothing to take from outside the painted area.
+  const share = mapped.getAttribute('coverage')
+  for (let i = 0; i < share.count; i++) {
+    const x = out[2 * i] * PAINTING.width, y = (1 - out[2 * i + 1]) * PAINTING.height
+    if (x < 2 || x > PAINTING.width - 2 || y > PAINTING.height - 2 || y < archTop(x) + 4) share.setX(i, 0)
+  }
+  return mapped
+}
+
+/** Billowing cloth: rings shrink from an outline to a centre, both in painting pixels. */
+function cloth(outline: [number, number][], centre: [number, number], height: (s: number, x: number, y: number) => number, color: Color) {
+  const loop = path([...outline, outline[0]].map(([x, y]) => new Vector3(x, y, 0)), 150)
+  const rings = 34, position: number[] = [], colors: number[] = [], index: number[] = [], n = loop.length
+  for (let j = 0; j <= rings; j++) for (const q of loop) {
+    const s = 1 - j / rings, x = centre[0] + (q.x - centre[0]) * s, y = centre[1] + (q.y - centre[1]) * s
+    const v = onWater(x, y, height(s, x, y))
+    position.push(v.x, v.y, v.z)
+    colors.push(color.r, color.g, color.b)
+  }
+  for (let j = 0; j < rings; j++) for (let i = 0; i < n - 1; i++) {
+    const a = j * n + i
+    index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
+  }
+  const g = build(position, index, colors)
+  g.setAttribute('coverage', new Float32BufferAttribute(coverage(g, false, -0.25, 0.02), 1))
+  return project(g)
+}
+
+const SKIRT: [number, number][] = [[905, 1050], [900, 1020], [950, 955], [1010, 885], [1090, 842], [1210, 822], [1400, 826], [1560, 845], [1700, 890], [1800, 945], [1888, 1030], [1890, 1085], [1810, 1112], [1735, 1125], [1745, 1160], [1680, 1172], [1560, 1148], [1440, 1110], [1250, 1085], [1080, 1080], [960, 1068]]
+const BODICE: [number, number][] = [[562, 925], [588, 872], [640, 835], [705, 816], [785, 820], [822, 846], [850, 885], [960, 905], [1000, 950], [940, 1000], [860, 1000], [740, 965], [640, 962], [580, 948]]
+
+export function ophelia3d() {
+  const group = new Group()
+  const ripple = sin(positionLocal.x.mul(9).sub(time.mul(1.7)).add(positionLocal.z.mul(5))).mul(0.008).add(sin(positionLocal.x.mul(21).sub(time.mul(2.9))).mul(0.003))
+  const flowing = positionLocal.add(vec3(0, ripple, cos(positionLocal.x.mul(6).sub(time.mul(1.3))).mul(0.005)).mul(life))
+
+  const skirt = cloth(SKIRT, [1400, 985], (s, x, y) => 0.125 * (1 - s ** 2.2) - 0.02 + 0.007 * Math.sin(x * 0.021 + y * 0.055) + 0.005 * Math.sin(y * 0.11 - x * 0.013), new Color('#a08a70'))
+  const bodice = cloth(BODICE, [715, 885], s => 0.085 * (1 - s ** 2.4) - 0.015, new Color('#8c7a5c'))
+  group.add(new Mesh(skirt, textured(flowing)), new Mesh(bodice, textured()))
+
+  const skin = new Color('#d2a981'), hand = new Color('#c4915f')
+  group.add(
+    new Mesh(project(headGeometry()), textured(undefined, 0.42)),
+    new Mesh(project(neckGeometry(skin), true), textured()),
+    new Mesh(project(handGeometry('left', hand), true), textured(undefined, 0.42)),
+    new Mesh(project(handGeometry('right', hand), true), textured(undefined, 0.42)),
+    hair()
+  )
+  group.name = 'ophelia'
+  return group
+}

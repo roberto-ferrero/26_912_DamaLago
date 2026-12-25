@@ -1,0 +1,22 @@
+# Ophelia
+
+A real-time 3D version of John Everett Millais's *Ophelia* (1851–52), built with
+Three.js and WebGPU, with a WebGL 2 fallback. The camera rests exactly at the
+framing of the painting, so the painting can blend into the scene.
+
+```
+npm install
+npm run dev
+npm run build
+npx vite build --mode single   # one self-contained HTML file
+```
+
+Useful parameters: `?webgl` forces WebGL 2, `?direct` skips the intro, `?panel`
+opens the control panel.
+
+- `src/painting.ts` holds the estimated camera and turns painting pixels into world positions.
+- `src/scene/` builds the banks, the river, the flowers and Ophelia.
+- `src/ui/intro.ts` holds the opening, with the timings of *Storm over the Black Sea*.
+- `tools/` sculpts the head and the hands from points measured on the painting.
+
+Reference image: Google Art Project, public domain. Typeface: Asap, SIL Open Font License.

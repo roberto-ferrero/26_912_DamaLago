@@ -1,0 +1,99 @@
+@import '@fontsource-variable/asap/index.css';
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { --primary: #9fb56a; --paper: #f1eee5; --type: 'Asap Variable', Asap, system-ui, sans-serif; }
+
+/* Layout and proportions of Storm over the Black Sea, for a 2000 x 1360 painting. */
+body {
+  --natural-bar: clamp(max(44px, 6dvh), calc(50dvh - 20.92vw), 14dvh);
+  --paper-width: min(100vw, calc((100dvh - 2 * var(--natural-bar)) * 2000 / 1360));
+  --rim: clamp(4px, min(calc(var(--paper-width) * .014), calc(var(--natural-bar) - 34px)), 26px);
+  --band: max(51px, calc(var(--natural-bar) - var(--rim)));
+  --bar: calc(var(--band) + var(--rim));
+  --painting-width: 100vw;
+  --inset: max(0px, calc(50vw - var(--painting-width) / 2));
+  --rim-overlap: max(0px, calc(var(--rim) - var(--inset)));
+  --frame-x: calc(var(--inset) + var(--rim-overlap));
+  --frame-y: calc(50dvh - var(--painting-width) * 1360 / 4000 + var(--rim-overlap));
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  color: #e4e0dc;
+  font-family: var(--type);
+}
+button { color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #fcf5dd; outline-offset: 2px; }
+
+#stage { position: fixed; inset: var(--bar) 0; overflow: hidden; }
+#scene { display: block; width: 100%; height: 100%; touch-action: none; }
+#message { position: fixed; inset: auto 0 45%; text-align: center; pointer-events: none; z-index: 1100; }
+
+#paintingFrame { position: fixed; inset: var(--bar) 0; z-index: 999; pointer-events: none; outline: var(--rim) solid var(--paper); }
+.opening #paintingFrame { inset: var(--frame-y) var(--frame-x); box-shadow: 0 0 0 100vmax #000; }
+
+#premiere { position: fixed; inset: 0; z-index: 1000; overflow: hidden; display: grid; grid-template-columns: 52% 48%; align-items: center; padding: 0 6vw; background: #000; color: #fff; }
+.cover { text-align: center; position: relative; z-index: 1; transition: opacity .52s .08s; }
+.cover h1 { font-size: min(6.4vw, 12vh); line-height: 1.04; font-weight: 410; letter-spacing: -.032em; color: var(--primary); margin: 0; animation: arrive 1s both; }
+.cover h1 span { display: block; text-transform: uppercase; white-space: nowrap; transition: opacity .52s .08s, translate .56s ease-in; }
+.cover h1 small { display: block; font-size: .4em; color: #f5f0eb; margin-top: .32em; font-weight: 400; letter-spacing: -.018em; animation: arrive .85s .29s both; }
+.cover p { font-size: clamp(15px, 1.42vw, 29px); line-height: 1.34; margin: 1.52em auto 0; color: #e4e0dc; font-weight: 350; max-width: 21em; text-wrap: balance; animation: arrive .9s .5s both; }
+.gauge { width: 63%; margin: clamp(20px, 4.6vh, 66px) auto 0; }
+.gauge div { height: 2px; background: #20282b; }
+.gauge div::before { content: ''; display: block; height: 100%; background: var(--primary); box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 56%, transparent); transform-origin: left; transform: scaleX(var(--progress, 0)); transition: transform .43s ease-out; }
+.gauge output { display: block; width: 145%; min-height: 1.4em; margin: 15px 0 0 -22.5%; color: #aaa29c; letter-spacing: .015em; font: clamp(10px, .82vw, 15px)/1.4 ui-monospace, Consolas, monospace; }
+#musicHint { display: block; margin: clamp(14px, 2.7vh, 36px) auto 0; min-height: 2.7em; font-size: clamp(13px, 1.08vw, 20px); line-height: 1.35; color: #c6d3a4; text-wrap: balance; animation: arrive .65s .3s both; }
+#musicHint:not(:empty)::before { content: '♪'; color: var(--primary); margin-right: .48em; }
+.prints { width: min(34vw, 65vh); aspect-ratio: 2000 / 1360; justify-self: center; }
+#print { --tilt: 3.5deg; width: 100%; aspect-ratio: 2000 / 1360; opacity: 0; background: #000; transform: rotate(var(--tilt)); outline: clamp(4px, .48vw, 12px) solid var(--paper); box-shadow: 0 11px 26px #0009; }
+/* The painting has an arched top; its blank corners are cut away. */
+#print img, #compare img { display: block; width: 100%; height: 100%; clip-path: polygon(0 19%, 1.4% 17.3%, 4.2% 13.5%, 8.5% 9%, 14.1% 5%, 21.2% 1.6%, 28.2% 0, 70.5% 0, 77.6% 1.4%, 84.6% 4.7%, 91.7% 9.4%, 97.3% 14.7%, 100% 18.4%, 100% 100%, 0 100%); }
+#print.laid { animation: placePrint .62s cubic-bezier(.18, .75, .22, 1) both; }
+@keyframes arrive { from { opacity: 0; } }
+@keyframes placePrint { 0% { opacity: 0; translate: 9% -14%; scale: 1.14; rotate: 4deg; } 55% { opacity: 1; } to { opacity: 1; translate: 0; scale: 1; rotate: 0deg; } }
+.closing .cover { opacity: 0; }
+.closing .cover h1 span { translate: 0 -12px; }
+.closing #print.laid { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: var(--painting-width); outline-width: var(--rim); outline-offset: calc(-1 * var(--rim-overlap)); z-index: 2; animation: none; transform: none; opacity: 1; }
+#premiere.framed { z-index: 998; background: transparent; }
+#premiere.framed #print { outline: none; box-shadow: none; }
+
+#title, .credit, #sound, #cinemaBar, #audioChoice { position: fixed; z-index: 1001; }
+#title { left: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; gap: .4em; font-size: clamp(13px, 1.1vw, 20px); color: #c6c3be; transition: opacity .55s; }
+#title strong { font-weight: 500; font-size: 1.25em; color: var(--primary); }
+.opening #title, .opening #cinemaBar { opacity: 0; visibility: hidden; }
+.credit { right: max(2.2vw, 14px); bottom: max(10px, calc((min(var(--band), 90px) - 20px) / 2)); font-size: clamp(11px, .82vw, 15px); line-height: 1.35; color: #c6c3be; text-align: right; }
+.credit strong { font-weight: 500; color: var(--primary); }
+.credit a { color: #b4afab; text-decoration: none; }
+.credit a:is(:hover, :focus-visible) { color: var(--primary); text-decoration: underline; }
+#sound { left: max(2vw, 8px); bottom: max(6px, calc((min(var(--band), 90px) - 30px) / 2)); display: inline-flex; align-items: center; white-space: nowrap; color: #d9d4ce; font-size: clamp(11px, .85vw, 15px); padding: 5px 9px; border-radius: 4px; }
+#sound::before, #withAudio::before { content: '♪'; margin-right: 7px; color: var(--primary); }
+#sound:hover, #sound[aria-pressed=true] { color: var(--primary); }
+#cinemaBar { left: 50%; bottom: 0; translate: -50%; height: var(--band); display: flex; align-items: center; font-size: clamp(13px, 1vw, 17px); transition: opacity .55s; }
+#cinemaBar button { display: flex; align-items: center; gap: .56em; padding: 7px 4px; color: var(--primary); white-space: nowrap; }
+#cinemaBar kbd { font: 500 .9em var(--type); min-width: 1.65em; line-height: 1.68; border: 1px solid currentColor; border-radius: 4px; }
+#cinemaBar button:hover { color: #fff; }
+#audioChoice { left: 50%; bottom: 0; translate: -50%; z-index: 1003; height: var(--band); display: flex; align-items: center; gap: clamp(10px, 1.5vw, 25px); font-size: clamp(13px, 1vw, 17px); }
+#audioChoice button { white-space: nowrap; border-radius: 4px; padding: 6px 9px; color: #c6c3be; }
+#audioChoice #withAudio { color: var(--primary); border: 1px solid currentColor; }
+#audioChoice button:hover { color: #fff; }
+
+body .lil-gui.root { position: fixed; z-index: 1002; top: auto; right: 2.2vw; bottom: calc(var(--bar) + 14px); max-height: calc(100dvh - 2 * var(--bar) - 28px); --font-family: var(--type); --background-color: #10150cee; --title-background-color: #1a2113; --widget-color: #39452a; --hover-color: #4a5a36; --number-color: #c9dc93; --string-color: #c9dc93; }
+#compare { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+#compare img { width: var(--painting-width); height: auto; aspect-ratio: 2000 / 1360; }
+#wipe { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; cursor: ew-resize; touch-action: none; }
+#wipe::before { content: ''; position: absolute; inset: 0 11px; background: #fff8e6d9; }
+
+@media (max-aspect-ratio: 1/1) {
+  body { --natural-bar: 9dvh; }
+  #premiere { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 7vh; padding: 0 4vw; }
+  .cover h1 { font-size: min(13vw, 9vh); }
+  .prints { width: min(68vw, 42vh); }
+}
+@media (max-width: 980px) {
+  body { --natural-bar: max(58px, 9dvh); }
+  #cinemaBar, #audioChoice { padding-bottom: 21px; }
+  .credit { bottom: 5px; font-size: 10px; }
+  #sound { bottom: 2px; font-size: 10px; padding: 4px; }
+}
+@media (pointer: coarse), (max-width: 650px) { #cinemaBar kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { #premiere, #premiere * { animation: none !important; transition: none !important; } #print.laid { opacity: 1; } }

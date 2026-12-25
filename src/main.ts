@@ -50,7 +50,8 @@ async function start() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(3.2e6 / (w * h))))
     renderer.setSize(w, h, false)
     rig.resize(w / h)
-    stage.style.setProperty('--painting-width', `${Math.min(w, h * PAINTING.aspect)}px`)
+    // On the body: the measures of the intro and of the white frame derive from it there.
+    document.body.style.setProperty('--painting-width', `${Math.min(w, h * PAINTING.aspect)}px`)
   }
   addEventListener('resize', resize)
   resize()

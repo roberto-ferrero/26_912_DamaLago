@@ -48,6 +48,8 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #print { --tilt: 3.5deg; width: 100%; aspect-ratio: 2000 / 1360; opacity: 0; background: #000; transform: rotate(var(--tilt)); outline: clamp(4px, .48vw, 12px) solid var(--paper); box-shadow: 0 11px 26px #0009; }
 /* The painting has an arched top; its blank corners are cut away. */
 #print img, #compare img { display: block; width: 100%; height: 100%; clip-path: polygon(0 19%, 1.4% 17.3%, 4.2% 13.5%, 8.5% 9%, 14.1% 5%, 21.2% 1.6%, 28.2% 0, 70.5% 0, 77.6% 1.4%, 84.6% 4.7%, 91.7% 9.4%, 97.3% 14.7%, 100% 18.4%, 100% 100%, 0 100%); }
+/* Under the outline, which reaches inwards on narrow windows. */
+#print img { position: relative; z-index: -1; }
 #print.laid { animation: placePrint .62s cubic-bezier(.18, .75, .22, 1) both; }
 @keyframes arrive { from { opacity: 0; } }
 @keyframes placePrint { 0% { opacity: 0; translate: 9% -14%; scale: 1.14; rotate: 4deg; } 55% { opacity: 1; } to { opacity: 1; translate: 0; scale: 1; rotate: 0deg; } }

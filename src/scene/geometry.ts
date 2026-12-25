@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three/webgpu'
+import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three/webgpu'
 
 export const merge = (parts: BufferGeometry[]) => {
   const position: number[] = [], color: number[] = [], normal: number[] = [], index: number[] = []
@@ -65,14 +65,18 @@ export function tube(points: Vector3[], radius: (t: number) => number, color: (p
 
 export interface Placement { position: Vector3; rotation: Quaternion; scale: number | Vector3; color: Color }
 
+/** Copies of a geometry. Each one also knows where it is attached and has a phase of its own (`root`). */
 export function instances(geometry: BufferGeometry, material: Material, list: Placement[]) {
+  const root = new Float32Array(list.length * 4)
   const mesh = new InstancedMesh(geometry, material, list.length)
   const m = new Matrix4(), s = new Vector3()
   list.forEach((p, i) => {
     typeof p.scale === 'number' ? s.setScalar(p.scale) : s.copy(p.scale)
     mesh.setMatrixAt(i, m.compose(p.position, p.rotation, s))
     mesh.setColorAt(i, p.color)
+    root.set([p.position.x, p.position.y, p.position.z, (i * 0.618034) % 1], i * 4)
   })
+  geometry.setAttribute('root', new InstancedBufferAttribute(root, 4))
   mesh.frustumCulled = false
   return mesh
 }

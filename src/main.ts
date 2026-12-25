@@ -1,6 +1,6 @@
 import { Color, Scene, WebGPURenderer } from 'three/webgpu'
 import './styles.css'
-import { CameraRig } from './camera'
+import { CameraRig, FreeCamera, view } from './camera'
 import { PAINTING, loadPainting } from './painting'
 import { settings } from './settings'
 import { banks } from './scene/banks'
@@ -11,6 +11,7 @@ import { above, river } from './scene/river'
 import { compare, createCompare } from './ui/compare'
 import { Intro } from './ui/intro'
 import { createPanel } from './ui/panel'
+import { createStructure } from './ui/structure'
 import { Sound } from './ui/sound'
 
 const query = new URLSearchParams(location.search)
@@ -40,7 +41,11 @@ async function start() {
   scene.add(ophelia3d())
   await intro.step(5)
   const drifters = new Drifters()
-  scene.add(flowers(), above(drifters.mesh))
+  const blooms = flowers()
+  blooms.name = 'flowers'
+  drifters.mesh.name = 'petals'
+  scene.add(blooms, above(drifters.mesh))
+  const structure = createStructure(scene), free = new FreeCamera(rig, canvas)
 
   const refreshCompare = createCompare(stage)
   const resize = () => {
@@ -48,6 +53,7 @@ async function start() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(3.2e6 / (w * h))))
     renderer.setSize(w, h, false)
     rig.resize(w / h)
+    free.resize()
     // On the body: the measures of the intro and of the white frame derive from it there.
     document.body.style.setProperty('--painting-width', `${Math.min(w, h * PAINTING.aspect)}px`)
   }
@@ -69,7 +75,13 @@ async function start() {
         settings.life.value = life
         rig.set(yaw, pitch)
         animate(time)
-        const zoom = (window as unknown as { zoom?: [number, number, number] }).zoom
+        const { zoom, eye } = window as unknown as { zoom?: [number, number, number]; eye?: number[] }
+        if (eye) {
+          // From anywhere in the set: position and target.
+          free.camera.position.fromArray(eye)
+          free.camera.lookAt(eye[3], eye[4], eye[5])
+          return renderer.render(scene, free.camera)
+        }
         if (zoom) {
           const [x, y, w] = zoom
           rig.camera.aspect = PAINTING.aspect
@@ -77,12 +89,22 @@ async function start() {
         }
         renderer.render(scene, rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer
+      settings, compare, refreshCompare, scene, renderer, structure
     })
     return
   }
 
-  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume() }, backend)
+  const roam = (on: boolean) => {
+    on ? free.enter() : free.leave()
+    document.body.classList.toggle('roaming', on)
+    if (on && compare.mode !== 'off') {
+      compare.mode = 'off'
+      refreshCompare()
+    }
+    panel.controllersRecursive().forEach(c => c.updateDisplay())
+  }
+  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam }, structure, backend)
+  byId<HTMLButtonElement>('home').onclick = () => roam(false)
   const toggle = byId<HTMLButtonElement>('togglePanel')
   const showPanel = (on: boolean) => {
     on ? panel.show() : panel.hide()
@@ -93,13 +115,16 @@ async function start() {
   toggle.onclick = () => showPanel(panel._hidden)
   const opening = () => document.body.classList.contains('opening')
   addEventListener('keydown', e => {
-    if (e.key.toLowerCase() !== 'i' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || opening() || e.target instanceof HTMLInputElement) return
-    showPanel(panel._hidden)
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || opening() || (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox')) return
+    const key = e.key.toLowerCase()
+    if (key === 'i') showPanel(panel._hidden)
+    if (key === 'c') roam(!view.free)
+    if (key === 'escape' && view.free) roam(false)
   })
   const sound = new Sound(byId<HTMLButtonElement>('sound'), byId('musicHint') ?? document.createElement('span'), byId('audioChoice'))
 
   stage.addEventListener('pointermove', e => {
-    if (opening()) return
+    if (opening() || view.free) return
     const box = stage.getBoundingClientRect()
     rig.aim((2 * (e.clientX - box.left)) / box.width - 1, 1 - (2 * (e.clientY - box.top)) / box.height)
   })
@@ -118,7 +143,7 @@ async function start() {
     dirty = false
     rig.step(delta)
     animate(clock)
-    renderer.render(scene, rig.camera)
+    renderer.render(scene, free.step(delta))
     if (first) {
       first = false
       intro.finish(() => sound.start()).catch(console.error)

@@ -165,7 +165,11 @@ function weed() {
 
 export function river() {
   const group = new Group()
-  group.add(bed(), weed(), surface())
+  const parts = { bed: bed(), weed: weed(), surface: surface() }
+  for (const [name, part] of Object.entries(parts)) {
+    part.name = name
+    group.add(part)
+  }
   return group
 }
 

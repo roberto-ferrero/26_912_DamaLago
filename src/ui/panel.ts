@@ -3,10 +3,22 @@ import { settings } from '../settings'
 import { compare } from './compare'
 import { music } from './sound'
 import { view } from '../camera'
+import type { createStructure } from './structure'
 
-export function createPanel(refresh: { compare: () => void; volume: () => void }, backend: string) {
+export function createPanel(refresh: { compare: () => void; volume: () => void; free: (on: boolean) => void }, structure: ReturnType<typeof createStructure>, backend: string) {
   const gui = new GUI({ title: `Control Panel · ${backend}`, width: 300 })
   const { water } = settings
+
+  const camera = gui.addFolder('Camera')
+  camera.add(view, 'free').name('Free camera (C)').onChange(refresh.free)
+  camera.add(view, 'locked').name('Lock to the painting')
+  camera.add(view, 'yaw', 0, 20, 0.5).name('Pan, sideways (°)')
+  camera.add(view, 'up', 0, 12, 0.5).name('Pan, up (°)')
+  camera.add(view, 'down', 0, 8, 0.5).name('Pan, down (°)')
+
+  const build = gui.addFolder('Structure').close()
+  build.add(structure.wire, 'on').name('Wireframe').onChange(structure.wire.apply)
+  for (const part of structure.parts) build.add(part, 'shown').name(part.label)
 
   const river = gui.addFolder('River')
   river.add(water.transparency, 'value', 0, 1, 0.01).name('Transparency')
@@ -29,15 +41,12 @@ export function createPanel(refresh: { compare: () => void; volume: () => void }
   const sound = gui.addFolder('Sound')
   sound.add(music, 'volume', 0, 1, 0.01).name('Music volume').onChange(refresh.volume)
 
-  const camera = gui.addFolder('Camera')
-  camera.add(view, 'locked').name('Lock to the painting')
-  camera.add(view, 'yaw', 0, 20, 0.5).name('Pan, sideways (°)')
-  camera.add(view, 'up', 0, 12, 0.5).name('Pan, up (°)')
-  camera.add(view, 'down', 0, 8, 0.5).name('Pan, down (°)')
-
   const painting = gui.addFolder('Compare with the painting')
   painting.add(compare, 'mode', ['off', 'overlay', 'difference', 'wipe']).name('Mode').onChange((mode: string) => {
-    if (mode !== 'off') view.locked = true
+    if (mode !== 'off') {
+      view.locked = true
+      if (view.free) refresh.free(false)
+    }
     camera.controllersRecursive().forEach(c => c.updateDisplay())
     refresh.compare()
   })

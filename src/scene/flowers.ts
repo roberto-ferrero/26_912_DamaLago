@@ -6,7 +6,7 @@ import { random } from '../random'
 import { onCloth } from './torso'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { above } from './river'
-import { painted, swell, sway, type N } from './materials'
+import { flutter, painted, swell, type N } from './materials'
 
 /** Open flower facing +z, 1 unit across, with a coloured heart. */
 function flower(petals: number, heart: string, cup = 0.18) {
@@ -73,7 +73,7 @@ export function flowers() {
     const position = atDepth(r.range(1100, 1560), r.range(-420, 0), -1.0)
     roses.push({ position, rotation: facing(0, 0.9), scale: pixelSize(position) * 24, color: new Color('#ddcbbb') })
   }
-  group.add(instances(flower(5, '#c09a3c'), petal(sway(0.016)), roses))
+  group.add(instances(flower(5, '#c09a3c'), petal(flutter(0.014, 0.25)), roses))
 
   const bob = positionLocal.add(vec3(0, sin(settings.time.mul(1.1).add(positionLocal.x.mul(4))).mul(0.003).mul(settings.life), 0))
   const float = petal(bob), hers = petal(swell())
@@ -124,7 +124,7 @@ export function flowers() {
     const position = atDepth(r.range(1845, 2150), r.range(622, 735), -0.62 + r.spread(0.08))
     spikes.push({ position, rotation: facing(-0.2, 0.7), scale: pixelSize(position) * r.range(7, 11), color: new Color('#8f9ccb').multiplyScalar(r.range(0.85, 1.15)) })
   }
-  group.add(instances(flower(5, '#cfc06a'), petal(sway(0.02)), spikes))
+  group.add(instances(flower(5, '#cfc06a'), petal(flutter(0.018, 0.2)), spikes))
 
   // Leaf rosettes at the bottom edge and the forget-me-not cushion on the right bank.
   const greens: Placement[] = [], sprigs: Placement[] = [], c = new Color()
@@ -143,6 +143,6 @@ export function flowers() {
     const x = r.range(1820, 2300), y = r.range(625, 750), position = atDepth(x, y, -0.68 + r.spread(0.1))
     greens.push({ position, rotation: facing(0, 0.8), scale: pixelSize(position) * r.range(26, 46), color: pick(x, y, c).lerp(new Color('#3f6b2c'), 0.35).multiplyScalar(r.range(0.8, 1.2)).clone() })
   }
-  group.add(instances(leaf(0.27, 0.5, 0.12), painted({ position: sway(0.01), contrast: 0.3 }), greens), instances(leaf(0.27, 0.5, 0.12), painted({ position: swell(), contrast: 0.3 }), sprigs))
+  group.add(instances(leaf(0.27, 0.5, 0.12), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), greens), instances(leaf(0.27, 0.5, 0.12), painted({ position: swell(), contrast: 0.3 }), sprigs))
   return above(group)
 }

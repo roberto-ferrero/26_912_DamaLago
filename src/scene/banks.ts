@@ -3,7 +3,7 @@ import { archTop, atDepth, onWater, pick, pixelSize, toPixel } from '../painting
 import { curve, random, smooth } from '../random'
 import { irises } from './irises'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
-import { painted, sway } from './materials'
+import { flutter, painted } from './materials'
 import { above, halfSunk, smoothSphere } from './river'
 import { project, textured } from './ophelia'
 
@@ -47,7 +47,7 @@ function fringe() {
   }
   rock.computeVertexNormals()
   const group = new Group()
-  group.add(instances(rock, painted({ contrast: 0.7, grain: 0.8 }), stones), instances(leaf(0.16, 0.35, 0.2), painted({ position: sway(0.012), contrast: 0.3 }), grass))
+  group.add(instances(rock, painted({ contrast: 0.7, grain: 0.8 }), stones), instances(leaf(0.16, 0.35, 0.2), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), grass))
   return group
 }
 
@@ -130,7 +130,7 @@ function leaves() {
       color: c.clone()
     })
   }
-  const move = painted({ position: sway(0.016), contrast: 0.28 })
+  const move = painted({ position: flutter(0.014, 0.4), contrast: 0.28 })
   const group = new Group()
   group.add(instances(leaf(0.55, 0.42, 0.16), move, broad), instances(leaf(0.2, 0.4, 0.14), move, slender))
   return group
@@ -190,6 +190,10 @@ function boughs() {
 
 export function banks() {
   const group = new Group()
-  group.add(above(backdrop()), halfSunk(ground()), halfSunk(fringe()), halfSunk(boughs()), above(leaves()), halfSunk(irises()))
+  const parts = { backdrop: above(backdrop()), ground: halfSunk(ground()), fringe: halfSunk(fringe()), boughs: halfSunk(boughs()), leaves: above(leaves()), irises: halfSunk(irises()) }
+  for (const [name, part] of Object.entries(parts)) {
+    part.name = name
+    group.add(part)
+  }
   return group
 }

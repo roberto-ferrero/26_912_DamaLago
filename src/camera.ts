@@ -1,7 +1,8 @@
-import { Group, MathUtils, PerspectiveCamera, Vector3 } from 'three/webgpu'
+import { Group, MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { PAINTING, REST, restCamera } from './painting'
 
-export const view = { locked: false, yaw: 10, up: 6, down: 3 }
+export const view = { free: false, locked: false, yaw: 10, up: 6, down: 3 }
 
 /** Soft centre and eased ends, as in Storm over the Black Sea. */
 const shape = (v: number) => {
@@ -60,5 +61,64 @@ export class CameraRig {
     this.camera.fov = MathUtils.radToDeg(2 * Math.atan(half))
     this.camera.aspect = aspect
     this.camera.updateProjectionMatrix()
+  }
+}
+
+/** Camera that leaves the painter's viewpoint to walk around the set, and comes back to it. */
+export class FreeCamera {
+  readonly camera = new PerspectiveCamera(30, 1, 0.02, 60)
+  private controls: OrbitControls
+  private from = new Vector3()
+  private turned = new Quaternion()
+  /** What remains of the way back, from 1 to 0. */
+  private back = 0
+
+  constructor(private rig: CameraRig, canvas: HTMLCanvasElement) {
+    this.controls = new OrbitControls(this.camera, canvas)
+    Object.assign(this.controls, { enabled: false, enableDamping: true, dampingFactor: 0.08, zoomToCursor: true, minDistance: 0.08, maxDistance: 9, rotateSpeed: 0.7, zoomSpeed: 0.8 })
+  }
+
+  /** It starts from the current view, turning around Ophelia. */
+  enter() {
+    const { camera } = this.rig
+    view.free = true
+    this.resize()
+    if (!this.back) camera.matrixWorld.decompose(this.camera.position, this.camera.quaternion, this.camera.scale)
+    this.back = 0
+    const ahead = this.camera.getWorldDirection(new Vector3())
+    this.controls.target.copy(this.camera.position).addScaledVector(ahead, this.camera.position.distanceTo(this.rig.root.position))
+    this.controls.enabled = true
+    this.controls.update()
+    this.rig.aim(0, 0)
+  }
+
+  leave() {
+    view.free = false
+    this.controls.enabled = false
+    this.from.copy(this.camera.position)
+    this.turned.copy(this.camera.quaternion)
+    this.back = 1
+  }
+
+  resize() {
+    const { fov, aspect } = this.rig.camera
+    Object.assign(this.camera, { fov, aspect })
+    this.camera.updateProjectionMatrix()
+  }
+
+  /** Camera to draw this frame with. */
+  step(delta: number) {
+    if (view.free) {
+      this.controls.update(delta)
+      return this.camera
+    }
+    this.back = Math.max(0, this.back - delta / 1.3)
+    if (!this.back) return this.rig.camera
+    const home = new Vector3(), facing = new Quaternion(), t = MathUtils.smootherstep(this.back, 0, 1)
+    this.rig.root.updateWorldMatrix(true, true)
+    this.rig.camera.matrixWorld.decompose(home, facing, new Vector3())
+    this.camera.position.lerpVectors(home, this.from, t)
+    this.camera.quaternion.slerpQuaternions(facing, this.turned, t)
+    return this.camera
   }
 }

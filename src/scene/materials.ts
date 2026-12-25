@@ -1,5 +1,5 @@
 import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicNodeMaterial, RGBAFormat, RepeatWrapping, UnsignedByteType, Vector3 } from 'three/webgpu'
-import { cameraPosition, exp, float, max, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, cross, exp, float, max, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { settings } from '../settings'
 import { random } from '../random'
 
@@ -80,6 +80,18 @@ export function swell(p: N = positionLocal): N {
   const lift = sin(p.x.mul(3.6).sub(time.mul(1.5))).mul(0.015).add(sin(p.x.mul(8.5).add(p.z.mul(4)).sub(time.mul(2.5))).mul(0.005))
   const drag = sin(p.x.mul(2.7).sub(time.mul(1.05)).add(0.7)).mul(0.02)
   return p.add(vec3(0, lift, drag).mul(life).mul(settings.ophelia.float))
+}
+
+/**
+ * Wind on leaves and flowers placed with `instances`. A slow gust crosses the bank and moves
+ * whole branches together, while each leaf turns around its own stem with its own rhythm.
+ */
+export function flutter(strength: number, turn = 0.3): N {
+  const root: N = attribute('root', 'vec4'), phase = root.w.mul(6.283), own = positionLocal.sub(root.xyz)
+  const gust = sin(time.mul(0.6).sub(root.x.mul(1.1)).add(root.y.mul(0.6))).mul(0.5).add(0.5)
+  const branch = sin(time.mul(1.15).add(root.x.mul(1.7)).add(root.z.mul(2.1))).mul(gust.mul(0.8).add(0.3)).mul(strength)
+  const twist = vec3(sin(time.mul(1.9).add(phase)), sin(time.mul(1.3).add(phase.mul(3))).mul(0.6), sin(time.mul(2.4).add(phase.mul(5)))).mul(gust.mul(0.8).add(0.25)).mul(turn)
+  return positionLocal.add(vec3(branch, branch.mul(0.25), branch.mul(0.4)).add(cross(twist, own)).mul(wind).mul(life))
 }
 
 /** Sway for anything that grows; `reach` limits it near the roots. */

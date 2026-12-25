@@ -27,6 +27,14 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 
 #stage { position: fixed; inset: var(--bar) 0; overflow: hidden; }
 #scene { display: block; width: 100%; height: 100%; touch-action: none; }
+/* Help of the free camera. */
+#roam { position: fixed; z-index: 1001; left: max(2.2vw, 14px); bottom: calc(var(--bar) + 14px); display: none; align-items: center; gap: 1.1em; padding: 6px 13px; border-radius: 6px; background: #10150ccc; color: #d9d4ce; font-size: clamp(12px, .9vw, 15px); }
+.roaming #roam { display: flex; }
+.roaming #scene { cursor: grab; }
+.roaming #scene:active { cursor: grabbing; }
+#roam button { padding: 3px 0; color: var(--primary); white-space: nowrap; }
+#roam button:hover { color: #fff; }
+#roam kbd { font: 500 .9em var(--type); border: 1px solid currentColor; border-radius: 4px; padding: 0 .4em; margin-right: .35em; }
 #message { position: fixed; inset: auto 0 45%; text-align: center; pointer-events: none; z-index: 1100; }
 
 #paintingFrame { position: fixed; inset: var(--bar) 0; z-index: 999; pointer-events: none; outline: var(--rim) solid var(--paper); }
@@ -79,7 +87,7 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #audioChoice #withAudio { color: var(--primary); border: 1px solid currentColor; }
 #audioChoice button:hover { color: #fff; }
 
-body .lil-gui.root { position: fixed; z-index: 1002; top: auto; right: 2.2vw; bottom: calc(var(--bar) + 14px); max-height: calc(100dvh - 2 * var(--bar) - 28px); --font-family: var(--type); --background-color: #10150cee; --title-background-color: #1a2113; --widget-color: #39452a; --hover-color: #4a5a36; --number-color: #c9dc93; --string-color: #c9dc93; }
+body .lil-gui.lil-root { position: fixed; z-index: 1002; top: auto; right: 2.2vw; bottom: calc(var(--bar) + 14px); max-height: calc(100dvh - 2 * var(--bar) - 28px); --font-family: var(--type); --background-color: #10150cee; --title-background-color: #1a2113; --widget-color: #39452a; --hover-color: #4a5a36; --number-color: #c9dc93; --string-color: #c9dc93; }
 #compare { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 #compare img { width: var(--painting-width); height: auto; aspect-ratio: 2000 / 1360; }
 #wipe { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; cursor: ew-resize; touch-action: none; }

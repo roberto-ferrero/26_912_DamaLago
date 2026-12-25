@@ -64,10 +64,11 @@ const membrane = (phase: number) => {
   return material
 }
 
-/** Places over the river and among the irises where each of them stops in the air. Never before her face. */
+/** Places where each of them stops in the air: one keeps to the left third of the picture and the other to the right
+ * one, always on the far side of the river, behind Ophelia. */
 const ROUTES = [
-  [atDepth(330, 560, 0.35), atDepth(760, 560, 0.1), atDepth(150, 470, 0.2), atDepth(1010, 690, 0.35), atDepth(620, 420, -0.4), atDepth(860, 1130, 0.9)],
-  [atDepth(1520, 640, -0.1), atDepth(1210, 480, -0.35), atDepth(1790, 720, 0.25), atDepth(1330, 710, 0.3), atDepth(1650, 380, -0.3), atDepth(1120, 1180, 0.8)]
+  [atDepth(330, 560, -0.1), atDepth(590, 640, -0.3), atDepth(150, 450, -0.15), atDepth(500, 480, -0.25), atDepth(585, 380, -0.45), atDepth(230, 610, -0.05)],
+  [atDepth(1520, 640, -0.15), atDepth(1420, 470, -0.35), atDepth(1790, 700, -0.05), atDepth(1430, 720, -0.2), atDepth(1650, 380, -0.3), atDepth(1860, 540, -0.2)]
 ]
 const AWAY = [onWater(-700, 500, 0.7), onWater(2700, 480, 0.8)]
 const LENGTH = [0.088, 0.078], REST = 3.7, DART = 0.95

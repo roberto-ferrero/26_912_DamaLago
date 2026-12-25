@@ -7,7 +7,7 @@ import { curve, random, smooth } from '../random'
 import { settings } from '../settings'
 import { build, merge, path, tube } from './geometry'
 import { underCloth } from './torso'
-import { swell, wet, type N } from './materials'
+import { LIGHT, swell, wet, type N } from './materials'
 
 const bytes = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 
@@ -40,7 +40,7 @@ export function coverage(g: BufferGeometry, skin = false, from = 0.1, to = 0.38)
  * it, from the far temple (0) over the forehead (90) to the near ear (180) and under the jaw.
  * The near side is measured on the painting; the far one mirrors it.
  */
-const HAIRLINE = [[-90, 168], [-45, 146], [-15, 116], [-2, 100], [10, 84], [25, 69], [42, 57], [61, 50], [82, 47], [103, 53], [119, 64], [129, 75], [141, 91], [162, 101], [182, 104], [200, 120], [225, 144], [270, 168]] as const
+const HAIRLINE = [[-90, 168], [-45, 146], [-15, 116], [-2, 100], [10, 84], [25, 68], [42, 55], [61, 46], [72, 42.5], [82, 41], [92, 43], [103, 49], [119, 60], [129, 68], [141, 84], [162, 101], [182, 104], [200, 120], [225, 144], [270, 168]] as const
 const hairline = (turn: number) => curve(HAIRLINE, turn > 270 ? turn - 360 : turn)
 /** Silhouette of the hand that lies by the flowers. */
 const RIGHT_HAND: Outline = [[646, 996], [648, 976], [657, 958], [667, 953], [677, 959], [690, 958], [702, 964], [722, 966], [744, 974], [752, 988], [750, 998], [730, 1008], [706, 1014], [684, 1015], [662, 1010]]
@@ -78,6 +78,10 @@ function onHead(angle: number, turn: number, lift: number) {
 /** Distances past the midline (pixels) over which the far half takes the skin of the near one. */
 const TWIN = [0.5, 6]
 
+/** Contrast of the light on the head, and how much of it a point of the surface gets. */
+export const HEAD_CONTRAST = 0.42
+const shadeOf = (normal: Vector3) => (normal.dot(LIGHT) * 0.5 + 0.5) * HEAD_CONTRAST * 2 + 1 - HEAD_CONTRAST
+
 /** The sculpted head: rings of radii around the axis of the face. */
 export function headGeometry() {
   const tint = bytes(data.colour)
@@ -87,6 +91,7 @@ export function headGeometry() {
   const eye = new Vector3(0, REST.height, REST.distance), core = place(centre.x, centre.y, centre.z), look = eye.clone().sub(core).normalize()
   const d = new Vector3(), c = new Color(), brown = new Color('#3a2010')
   const { rings, sides, peak } = data
+  const tone = new Color(), edge = Array.from({ length: sides }, () => [0, 0, 0, 0])
   for (let j = 0; j <= rings; j++) for (let i = 0; i < sides; i++) {
     const a = ringAngle(j), b = (i / sides) * Math.PI * 2, k = j * sides + i
     d.copy(centre)
@@ -111,22 +116,43 @@ export function headGeometry() {
     // By the hairline, from the brow to the far side, the painting only gives a smear of hair; by the ear, leaves.
     const turn = b / RAD, line = hairline(turn), away = turn > 270 ? 1 : smooth(146, 122, turn)
     pick(other.x, other.y, c)
-    const dark = 1 - smooth(line - 36, line - 24, a / RAD) * (1 - smooth(0.3, 0.48, c.r))
-    const bare = 1 - away * (1 - smooth(line + 1, line - 9, a / RAD) * smooth(1.02, 1.2, c.r / (c.g + 0.004)) * dark * smooth(24, 44, Math.hypot(other.x - 551, other.y - 856)))
-    share.push((seen(w.clone()) * (1 - far) + seen(place(other.x, other.y, other.z)) * far) * bare)
+    const leaves = Math.max(smooth(45, 25, turn), smooth(265, 275, turn)) * smooth(1.2, 1.02, c.r / (c.g + 0.004))
+    const shown = seen(w.clone()) * (1 - far) + seen(place(other.x, other.y, other.z)) * far
+    // Tone of the painted forehead just before the hairline, to carry on with it where the painting ends.
+    const before = shown * smooth(line - 22, line - 16, a / RAD) * smooth(line - 5, line - 9, a / RAD) * smooth(0.45, 0.6, c.r)
+    edge[i][0] += c.r * before
+    edge[i][1] += c.g * before
+    edge[i][2] += c.b * before
+    edge[i][3] += before
+    const bare = 1 - away * (1 - smooth(line + 1, line - 11, a / RAD) * (1 - leaves) * smooth(24, 44, Math.hypot(other.x - 551, other.y - 856)))
+    share.push(shown * bare)
     c.setRGB(tint[k * 3] / 255, tint[k * 3 + 1] / 255, tint[k * 3 + 2] / 255, 'srgb')
     // Tone of the painted skin, for the parts that the painting does not show.
     c.r *= 0.84
     c.g *= 1
     c.b *= 0.74
-    c.lerp(brown, smooth(line - 3, line + 7, a / RAD))
     colors.push(c.r, c.g, c.b)
     if (j < rings) {
       const next = j * sides + ((i + 1) % sides)
       index.push(k, k + sides, next, next, k + sides, next + sides)
     }
   }
-  const g = build(position, index, colors)
+  const g = build(position, index, colors), facing = g.getAttribute('normal'), tones = g.getAttribute('color'), reach = 14
+  const rim = edge.map((_, i) => {
+    const sum = [0, 0, 0, 0]
+    for (let s = -reach; s <= reach; s++) edge[(i + s + sides) % sides].forEach((v, k) => { sum[k] += v * (1 - Math.abs(s) / (reach + 1)) })
+    return sum
+  })
+  for (let j = 0; j <= rings; j++) for (let i = 0; i < sides; i++) {
+    const k = j * sides + i, a = ringAngle(j) / RAD, turn = (i / sides) * 360, line = hairline(turn), [red, green, blue, weight] = rim[i]
+    c.fromBufferAttribute(tones, k)
+    if (weight > 0) {
+      const shade = shadeOf(normal.fromBufferAttribute(facing, k))
+      c.lerp(tone.setRGB(red, green, blue).multiplyScalar(1 / weight / shade), smooth(line - 34, line - 14, a) * smooth(20, 45, turn) * smooth(160, 130, turn))
+    }
+    c.lerp(brown, smooth(line - 5, line + 6, a))
+    tones.setXYZ(k, c.r, c.g, c.b)
+  }
   g.setAttribute('coverage', new Float32BufferAttribute(share, 1))
   g.setAttribute('twinAt', new Float32BufferAttribute(twinAt, 2))
   g.setAttribute('twin', new Float32BufferAttribute(twin, 1))
@@ -179,18 +205,19 @@ export function neckGeometry() {
 
 /** Hair combed back from the hairline all around the head, lying on it. */
 export function scalp() {
-  const r = random(71), parts: BufferGeometry[] = [], c = new Color()
+  const r = random(71), parts: BufferGeometry[] = [], c = new Color(), fine = new Color('#6b4322')
   for (let i = 0; i < 2300; i++) {
     const turn = r.range(-70, 205), line = hairline(turn), start = line + (i % 3 ? r.range(-1, 13) : r.range(5, 70)), sweep = r.range(28, 62), drift = r.spread(16)
     const lift = r.range(0.0006, 0.0045), side = turn < 90 ? 1 : -1
-    const points = [0, 0.25, 0.5, 0.75, 1].map(t => onHead(Math.min(172, start + sweep * t), turn - side * 10 * t * t + drift * t, lift * Math.sin(Math.min(1, t * 2 + 0.15) * 1.57)))
-    const base = r.range(0.4, 1) * pixelSize(points[0]), tone = r.range(0.65, 1.3)
-    parts.push(tube(path(points, 14), t => base * Math.min(1, 0.15 + 4 * t) * (1 - 0.7 * t), q => {
+    const points = [0, 0.25, 0.5, 0.75, 1].map(t => onHead(Math.min(172, start + sweep * t), turn - side * 10 * t * t + drift * t, 0.0007 + lift * Math.sin(Math.min(1, t * 2 + 0.15) * 1.57)))
+    const base = r.range(0.4, 1) * pixelSize(points[0]), tone = r.range(0.65, 1.3), first = i % 3 ? r.range(0.5, 0.95) : 0
+    parts.push(tube(path(points, 14), t => base * Math.min(1, 0.08 + 3 * t) * (1 - 0.7 * t), (q, t) => {
       const at = toPixel(q)
       pick(at.x, at.y, c)
       // Only the colours of painted hair belong here.
       if (c.r > 0.3 || c.r < c.g * 1.2) c.set('#4f2c14')
-      return c.lerp(new Color('#4a2912'), 0.4).multiplyScalar(tone)
+      // The first hairs are fine, and let the skin through.
+      return c.lerp(new Color('#4a2912'), 0.4).multiplyScalar(tone).lerp(fine, first * smooth(0.2, 0, t))
     }, 4))
   }
   return new Mesh(merge(parts), wet(attribute('color', 'vec3') as N, swell()))

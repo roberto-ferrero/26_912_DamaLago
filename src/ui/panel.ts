@@ -59,6 +59,10 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   const look = gui.addFolder('Look')
   look.add(settings.ophelia.texture, 'value', 0, 1, 0.01).name('Painting texture')
 
+  const grade = gui.addFolder('Final pass')
+  grade.add(settings.grade.brightness, 'value', 0.3, 3, 0.01).name('Brightness')
+  grade.add(settings.grade.contrast, 'value', 0.3, 3, 0.01).name('Contrast')
+
   const sound = gui.addFolder('Sound')
   sound.add(music, 'volume', 0, 1, 0.01).name('Music volume').onChange(refresh.volume)
 

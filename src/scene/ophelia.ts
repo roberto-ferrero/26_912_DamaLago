@@ -5,7 +5,7 @@ import { PAINTING, archTop, image, onWater, pick, toPixel } from '../painting'
 import { smooth } from '../random'
 import { build, path } from './geometry'
 import { embroideryTexture } from './embroidery'
-import { coverage, hair, handGeometry, headGeometry, neckGeometry, scalp } from './head'
+import { HEAD_CONTRAST, coverage, hair, handGeometry, headGeometry, neckGeometry, scalp } from './head'
 import { halfSunk } from './river'
 import { light, noise, swell, wet, type N } from './materials'
 import { torsoGeometry } from './torso'
@@ -137,7 +137,7 @@ export function ophelia3d() {
   const hand = new Color('#c4915f')
   const head = headGeometry()
   group.add(
-    new Mesh(project(head), textured(swell(), 0.42, undefined, true)),
+    new Mesh(project(head), textured(swell(), HEAD_CONTRAST, undefined, true)),
     scalp(),
     new Mesh(project(neckGeometry(), true), textured(swell())),
     forearm(project(handGeometry('left', hand), true)),

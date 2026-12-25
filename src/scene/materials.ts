@@ -7,7 +7,7 @@ import { random } from '../random'
 export type N = any
 
 const { time, life, wind, water } = settings
-const LIGHT = new Vector3(-0.35, 0.85, 0.4).normalize()
+export const LIGHT = new Vector3(-0.35, 0.85, 0.4).normalize()
 export const light = vec3(LIGHT.x, LIGHT.y, LIGHT.z)
 export const deepWater = uniform(new Color('#120d0c'))
 

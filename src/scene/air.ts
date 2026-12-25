@@ -13,6 +13,8 @@ export const DAYLIGHT = vec3(1, 0.86, 0.56)
 
 /** Way travelled by the air. It is accumulated, so that changing the wind never makes anything jump. */
 const path: N = uniform(new Vector3())
+/** Swing of the canopy, as an angle seen from the gap: heavy boughs, branches and twigs, each at its own pace. */
+const sway: N = uniform(new Vector3())
 
 /**
  * Light that the leaves let through to a point of the air. It fans out from the gap: broad shafts made of finer
@@ -21,11 +23,12 @@ const path: N = uniform(new Vector3())
 export const lit: N = (Fn as N)(([p]: N[]) => {
   const sample = (u: N, v: N): N => (texture(noise, vec2(u, v)) as N).level(0).b
   const off: N = p.xy.sub(vec2(GAP[0], GAP[1])).toVar(), down: N = off.length().toVar(), fan: N = off.x.div(off.y.negate().max(0.08)).atan().toVar()
-  // The boughs above rock a little, so that shafts open, close and lean.
-  const u: N = fan.add(sin(time.mul(0.31).add(p.z)).mul(0.012).mul(settings.wind)).toVar()
-  const broad: N = smoothstep(0.42, 0.62, sample(u.mul(0.9).add(0.31), p.z.mul(0.05).add(time.mul(0.0035))))
-  const middle: N = smoothstep(0.4, 0.62, sample(u.mul(2.4).add(time.mul(0.0016)), p.z.mul(0.07).add(0.43)))
-  const fine: N = smoothstep(0.36, 0.64, sample(u.mul(6.5).sub(time.mul(0.003)), p.z.mul(0.1).add(0.77).add(time.mul(0.005))))
+  // Three layers of canopy, one above the other. As each one swings by itself, the gaps between them open, close,
+  // split and lean; and neighbouring branches do not swing all at once.
+  const own: N = sin(fan.mul(9).add(time.mul(0.83))).mul(0.5).add(sin(fan.mul(17).sub(time.mul(1.37))).mul(0.3)).mul(settings.wind).toVar()
+  const broad: N = smoothstep(0.38, 0.6, sample(fan.add(sway.x).add(own.mul(0.016)).mul(0.9).add(0.31), p.z.mul(0.05).add(time.mul(0.0045))))
+  const middle: N = smoothstep(0.4, 0.62, sample(fan.add(sway.y).sub(own.mul(0.026)).mul(2.4), p.z.mul(0.07).add(0.43).add(time.mul(0.0035))))
+  const fine: N = smoothstep(0.36, 0.64, sample(fan.add(sway.z).add(own.mul(0.022)).mul(6.5), p.z.mul(0.1).add(0.77).add(time.mul(0.008))))
   const soft: N = smoothstep(0.7, 2.3, down)
   const shafts: N = broad.mul(mix(middle, float(0.5), soft.mul(0.25)).mul(0.75).add(mix(fine, float(0.5), soft.mul(0.8)).mul(0.25)))
   return shafts.mul(exp(down.sub(0.8).max(0).mul(-0.85))).mul(smoothstep(1.05, 0.45, fan.abs())).mul(smoothstep(1.3, 0.5, p.z)).mul(1.9)
@@ -56,6 +59,9 @@ export function blow(now: number) {
   const delta = Math.max(0, now - before), wind = settings.wind.value
   before = now
   const gust = 0.55 + 0.45 * Math.sin(now * 0.31) * Math.sin(now * 0.13 + 1) + 0.25 * Math.sin(now * 0.9)
+  // A bough bends with the gust and swings back past its place; the lighter the branch, the quicker.
+  const swing = (pace: number, phase: number) => Math.sin(now * pace + phase) + 0.45 * Math.sin(now * pace * 1.73 + phase * 2.1)
+  ;(sway.value as Vector3).set(0.026 * swing(0.55, 0), 0.034 * swing(0.85, 1.9), 0.03 * swing(1.6, 4.2)).multiplyScalar(wind * (0.55 + 0.45 * gust))
   const at = path.value as Vector3
   at.x += delta * (0.012 + 0.2 * wind * gust)
   at.y += delta * (-0.006 + 0.03 * wind * Math.sin(now * 0.47))

@@ -9,24 +9,26 @@ export const settings = {
   mood: uniform(0),
   wind: uniform(0.5),
   water: {
-    foam: uniform(0.6),
+    foam: uniform(0.15),
     transparency: uniform(0.6),
     flow: uniform(0.16),
     ripples: uniform(0.5),
     refraction: uniform(0.5),
     reflection: uniform(0.7),
-    glints: uniform(0.45),
-    caustics: uniform(0.5)
+    glints: uniform(0.15),
+    caustics: uniform(0)
   },
   petals: uniform(0.6),
-  air: { rays: uniform(0.6), haze: uniform(0.4), pollen: uniform(0.7) },
+  air: { rays: uniform(0.6), haze: uniform(0.54), pollen: uniform(0.06) },
   /** Brushwork: overall amount, size and relief, and share of each part of the picture. The water goes apart. */
   strokes: {
     amount: uniform(1), size: uniform(2), relief: uniform(0.8),
-    irises: uniform(0.7), plants: uniform(0.8), flowers: uniform(0.6), ophelia: uniform(0.4),
-    water: { amount: uniform(0.8), size: uniform(2), length: uniform(1.2), relief: uniform(1), variation: uniform(0.6) }
+    irises: uniform(2), plants: uniform(1.09), flowers: uniform(1.93), ophelia: uniform(0.4),
+    water: { amount: uniform(0.78), size: uniform(2), length: uniform(1.2), relief: uniform(1), variation: uniform(0.41) }
   },
-  ophelia: { texture: uniform(0.75), float: uniform(0.5) }
+  ophelia: { texture: uniform(1), float: uniform(0.5) },
+  /** Last pass over the finished picture; 1 leaves it as it is. */
+  grade: { brightness: uniform(1), contrast: uniform(1) }
 }
 
 /** How fast the scene lives: 1 is real time. The pointer and the camera keep their own pace. */

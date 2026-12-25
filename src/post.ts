@@ -5,7 +5,7 @@ import { DAYLIGHT, beams, lit, mist } from './scene/air'
 import { noise, type N } from './scene/materials'
 import { settings } from './settings'
 
-const { strokes, air, mood } = settings
+const { strokes, air, mood, grade } = settings
 const Fn = fn as N, Loop = loop as N
 
 /**
@@ -24,6 +24,17 @@ const WIDTH = 2.1
 
 /** What each material writes beside its colour: share of brushwork (below zero on the water), length of the strokes and distance. */
 const brush = (share: N, length: number) => vec4(share, length / 16, positionView.z.negate(), output.a)
+
+/** Tone, as the eye reads it, that contrast leaves in its place: the middle one of the painting. */
+const MIDDLE = 0.36
+/** Brightness and contrast of the finished picture. Black and white stay where they are, so nothing is burnt or lost. */
+const graded = (colour: N): N => {
+  const gain: N = mix(float(1), grade.brightness, mood), power: N = mix(float(1), grade.contrast, mood)
+  const tone: N = colour.clamp(0.00001, 1).pow(1 / 2.2).toVar()
+  const lit: N = tone.mul(gain).div(tone.mul(gain.sub(1)).add(1)).toVar()
+  const high: N = lit.pow(vec3(power)), low: N = lit.oneMinus().max(0).pow(vec3(power)).mul(float(MIDDLE / (1 - MIDDLE)).pow(power.sub(1)))
+  return high.div(high.add(low)).pow(2.2)
+}
 
 /** The scene as a painter's surface: brushwork, beams of light and damp air over the plain render. */
 export class Picture {
@@ -157,7 +168,7 @@ export class Picture {
       const seen: N = painted().rgb.mul(here.mul(DAYLIGHT).add(1)).toVar()
       const rays: N = exp(beams(view.mul(vec4(0, 0, 0, 1)).xyz, view.mul(vec4(sight(at), 0)).xyz, depth).mul(air.rays).mul(mood).mul(-0.62)).oneMinus()
       const veiled: N = mix(seen, vec3(0.2, 0.225, 0.16), veil)
-      return vec4(veiled.add((mix as N)(vec3(0.78, 0.84, 0.5), DAYLIGHT, rays.mul(4).clamp(0, 1)).mul(rays).mul(veiled.oneMinus().clamp(0, 1))), 1)
+      return vec4(graded(veiled.add((mix as N)(vec3(0.78, 0.84, 0.5), DAYLIGHT, rays.mul(4).clamp(0, 1)).mul(rays).mul(veiled.oneMinus().clamp(0, 1)))), 1)
     })()
   }
 

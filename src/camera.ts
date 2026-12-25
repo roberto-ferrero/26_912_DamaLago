@@ -2,7 +2,7 @@ import { Group, MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three/
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { PAINTING, REST, restCamera } from './painting'
 
-export const view = { free: false, locked: false, yaw: 10, up: 6, down: 3, softness: 1.6 }
+export const view = { free: false, locked: false, yaw: 10, up: 6, down: 3, softness: 4 }
 
 /** Soft centre and eased ends, as in Storm over the Black Sea. */
 const shape = (v: number) => {

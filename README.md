@@ -37,4 +37,7 @@ The recording is not in the repository; the experience looks for it at
 `public/music/spem-in-alium.mp3` and stays silent without it. The point where it enters is
 `ENTRY` in `src/ui/sound.ts`.
 
+Every build carries `contexto.md` (from `public/`): the story of the painting, and how the experience takes
+us into it, in Spanish.
+
 Reference image: Google Art Project, public domain. Typeface: Asap, SIL Open Font License.

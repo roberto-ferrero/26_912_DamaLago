@@ -16,6 +16,7 @@ import { Intro } from './ui/intro'
 import { createPanel } from './ui/panel'
 import { createStructure } from './ui/structure'
 import { Sound } from './ui/sound'
+import { createVitals } from './ui/vitals'
 
 const query = new URLSearchParams(location.search)
 const stage = document.getElementById('stage')!
@@ -139,6 +140,7 @@ async function start() {
   })
   document.documentElement.addEventListener('pointerleave', () => rig.aim(0, 0))
   await picture.compile(rig.camera)
+  const count = createVitals(byId('vitals'), backend)
   let first = true, dirty = true
   addEventListener('resize', () => { dirty = true })
   let clock = 0, last = performance.now()
@@ -156,6 +158,7 @@ async function start() {
     rig.step(delta)
     animate(clock)
     picture.render(free.step(delta))
+    if (!opening()) count(now)
     if (first) {
       first = false
       intro.finish(() => sound.start()).catch(console.error)

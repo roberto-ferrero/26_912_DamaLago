@@ -67,10 +67,11 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #premiere.framed { z-index: 998; background: transparent; }
 #premiere.framed #print { outline: none; box-shadow: none; }
 
-#title, .credit, #sound, #cinemaBar, #audioChoice { position: fixed; z-index: 1001; }
+#title, #vitals, .credit, #sound, #cinemaBar, #audioChoice { position: fixed; z-index: 1001; }
 #title { left: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; gap: .4em; font-size: clamp(13px, 1.1vw, 20px); color: #c6c3be; transition: opacity .55s; }
 #title strong { font-weight: 500; font-size: 1.25em; color: var(--primary); }
-.opening #title, .opening #cinemaBar { opacity: 0; visibility: hidden; }
+#vitals { right: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; font-size: clamp(10px, .72vw, 13px); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #7d7a75; transition: opacity 1.2s .4s; }
+.opening #title, .opening #cinemaBar, .opening #vitals { opacity: 0; visibility: hidden; }
 .credit { right: max(2.2vw, 14px); bottom: max(10px, calc((min(var(--band), 90px) - 20px) / 2)); font-size: clamp(11px, .82vw, 15px); line-height: 1.35; color: #c6c3be; text-align: right; }
 .credit strong { font-weight: 500; color: var(--primary); }
 .credit a { color: #b4afab; text-decoration: none; }

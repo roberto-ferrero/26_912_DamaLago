@@ -21,7 +21,7 @@ interface Speck { x: number; lane: number; pace: number; size: number; turn: num
 const ROCKS = ([[245, 1330, 0.12], [430, 1335, 0.12], [570, 1315, 0.14]] as const).map(([x, y, radius]) => ({ at: onWater(x, y), radius }))
 
 /** The current keeps clear of Ophelia and of the plants: lanes bend around them. */
-function around(x: number, z: number) {
+export function around(x: number, z: number) {
   const beside = smooth(-1.35, -0.85, x) * smooth(1.6, 1.15, x)
   const limit = z > 0.1 ? 0.68 : -0.66
   if (z <= 0.1) return z + Math.min(0, limit - z) * beside

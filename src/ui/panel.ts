@@ -76,6 +76,7 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   lines.add(script, 'size', 0.5, 1.6, 0.01).name('Size')
   lines.addColor(script, 'ink').name('Ink')
   lines.add(script, 'shadow', 0, 1, 0.01).name('Shadow')
+  lines.add(script, 'falls', 0, 3, 0.1).name('Leaves that fall')
 
   const sound = gui.addFolder('Sound')
   sound.add(music, 'volume', 0, 1, 0.01).name('Music volume').onChange(refresh.volume)

@@ -68,7 +68,17 @@ const ways = PLANT.map(({ points }) => way(points, 48))
 const spine = way(SPINE, 150)
 const brush = way(BRUSH.map(([x, y]) => [x, y] as const), 90)
 
+/** Something that can let go of the plant: a leaf, by its place among the sprouts of a stem, or the rose at its end. */
+interface Piece { stem: number; sprout?: number }
+const PIECES: Piece[] = PLANT.flatMap((stem, k) => [...(stem.sprouts ?? []).flatMap((s, j) => (s[5] === 'leaf' ? [{ stem: k, sprout: j }] : [])), ...(stem.rose ? [{ stem: k }] : [])])
+const nameOf = ({ stem, sprout }: Piece) => `${stem}.${sprout ?? 'rose'}`
+/** Seconds that a place stays bare, and that the new leaf or rose takes to grow, slower than the first one. */
+const BARE = 1.6, REGROW = 3.4
+
 export class Capital {
+  /** When each piece that fell comes out again. */
+  private again = new Map<string, number>()
+  private last: string[] = []
   /** The whole letter in gold, and the sheet on which the brush uncovers it. */
   private gold = document.createElement('canvas')
   private sheet = document.createElement('canvas')
@@ -79,7 +89,11 @@ export class Capital {
     if (time <= 0) return
     c.save()
     c.lineCap = c.lineJoin = 'round'
-    PLANT.forEach((stem, k) => grow(c, stem, ways[k], time, flat, more))
+    const age = (k: number, j: number | 'rose', first: number) => {
+      const again = this.again.get(`${k}.${j}`)
+      return again === undefined ? first : (time - again) / REGROW
+    }
+    PLANT.forEach((stem, k) => grow(c, stem, ways[k], time, (j, first) => age(k, j, first), flat, more))
     if (flat) {
       // The shadow comes up under the letter while it is being painted.
       c.globalAlpha *= smooth(0.1, 1, time / PAINT)
@@ -91,9 +105,44 @@ export class Capital {
     } else this.letter(c, time / PAINT)
     PLANT.forEach((stem, k) => {
       const { x, y, heading } = ways[k], last = x.length - 1
-      if (stem.rose) rose(c, x[last], y[last], heading[last], stem.rose, (time - stem.start - stem.time * 0.85) / OPEN, flat, more)
+      if (stem.rose) rose(c, x[last], y[last], heading[last], stem.rose, age(k, 'rose', (time - stem.start - stem.time * 0.85) / OPEN), flat, more)
     })
     c.restore()
+  }
+
+  /** Begins from nothing. */
+  clear() {
+    this.again.clear()
+  }
+
+  /** Whether anything is growing. */
+  stirs(time: number) {
+    return time < GROWN || [...this.again.values()].some(from => time < from + REGROW + 0.1)
+  }
+
+  /** Lets go of a leaf or a rose, and draws it by itself. It returns where its middle was and the side of the picture, on the sheet of the capital. */
+  shed(time: number, chance: number, picture: HTMLCanvasElement) {
+    const roses = chance < 0.35, all = PIECES.filter(p => (p.sprout === undefined) === roses && !this.last.includes(nameOf(p)) && time > (this.again.get(nameOf(p)) ?? 0) + REGROW)
+    if (!all.length) return
+    const piece = all[Math.floor(((chance * 97) % 1) * all.length)], stem = PLANT[piece.stem], way = ways[piece.stem], end = way.x.length - 1
+    let x = way.x[end], y = way.y[end], side = (stem.rose ?? 0) * 2.3, draw = (c: CanvasRenderingContext2D) => rose(c, x, y, way.heading[end], stem.rose!, 1, undefined, 0)
+    if (piece.sprout !== undefined) {
+      const sprout = stem.sprouts![piece.sprout], at = shoot(sprout, way, 1)
+      x = (Math.min(...at.x) + Math.max(...at.x)) / 2
+      y = (Math.min(...at.y) + Math.max(...at.y)) / 2
+      side = sprout[2] * 1.25
+      draw = c => blade(c, at.x, at.y, sprout[4], undefined, 0)
+    }
+    const c = picture.getContext('2d')!, k = picture.width / side
+    c.resetTransform()
+    c.clearRect(0, 0, picture.width, picture.height)
+    c.setTransform(k, 0, 0, k, -(x - side / 2) * k, -(y - side / 2) * k)
+    c.lineCap = c.lineJoin = 'round'
+    draw(c)
+    this.again.set(nameOf(piece), time + BARE)
+    // None of the last few falls again.
+    this.last = [...this.last, nameOf(piece)].slice(-5)
+    return { x, y, side, leaf: piece.sprout !== undefined }
   }
 
   /** The gold is laid along the letter, so that it seems to be painted and not uncovered. */
@@ -215,7 +264,7 @@ function way(points: readonly Point[], count: number): Way {
 }
 
 /** A stem with all that sprouts from it, each thing when the tip has gone past its place. */
-function grow(c: CanvasRenderingContext2D, stem: Stem, { x, y, heading }: Way, time: number, flat: string | undefined, more: number) {
+function grow(c: CanvasRenderingContext2D, stem: Stem, { x, y, heading }: Way, time: number, ageOf: (sprout: number, first: number) => number, flat: string | undefined, more: number) {
   const age = (time - stem.start) / stem.time, last = x.length - 1
   if (age <= 0) return
   const reach = 1 - (1 - Math.min(1, age)) ** 1.6, tip = reach * last, end = Math.floor(tip)
@@ -232,19 +281,10 @@ function grow(c: CanvasRenderingContext2D, stem: Stem, { x, y, heading }: Way, t
     c.fillStyle = g
   }
   ribbon(c, px, py, i => stem.breadth * (1 - (0.5 * i) / last) * Math.min(1, 0.25 + (tip - i) / 7) * (0.55 + 0.45 * reach) + more)
-  for (const [at, side, length, turn, breadth, kind] of stem.sprouts ?? []) {
-    const born = stem.start + stem.time * (1 - (1 - at) ** (1 / 1.6)), young = Math.min(1, (time - born) / UNFURL)
-    if (young <= 0) continue
-    const g = 1 - (1 - young) ** 2.4, i = Math.round(at * last), steps = 22, step = (length * g) / steps, living = kind === 'leaf' || kind === 'bud'
-    // It comes out rolled up, and opens as it grows.
-    const curl = side * (living ? turn + 1.6 * (1 - g) : turn * (1.9 - 0.9 * g))
-    let a = heading[i] + side * (living ? 0.9 : 0.35), sx = x[i], sy = y[i]
-    const lx = [sx], ly = [sy]
-    for (let s = 1; s <= steps; s++) {
-      a += (curl / steps) * (kind ? 0.6 + 0.8 * (s / steps) : 0.35 + 1.3 * (s / steps))
-      lx.push((sx += Math.cos(a) * step))
-      ly.push((sy += Math.sin(a) * step))
-    }
+  stem.sprouts?.forEach((sprout, j) => {
+    const [at, , , , breadth, kind] = sprout, born = stem.start + stem.time * (1 - (1 - at) ** (1 / 1.6)), young = Math.min(1, ageOf(j, (time - born) / UNFURL))
+    if (young <= 0) return
+    const g = 1 - (1 - young) ** 2.4, { x: lx, y: ly, heading: a } = shoot(sprout, { x, y, heading }, g), steps = lx.length - 1, sx = lx[steps], sy = ly[steps]
     c.fillStyle = flat ?? colour(at)
     if (kind === 'tendril') {
       ribbon(c, lx, ly, s => breadth * (0.75 - 0.35 * (s / steps)) * g + more)
@@ -252,7 +292,21 @@ function grow(c: CanvasRenderingContext2D, stem: Stem, { x, y, heading }: Way, t
     } else if (kind === 'leaf') blade(c, lx, ly, breadth * (0.2 + 0.8 * g), flat, more)
     else if (kind === 'bud') bud(c, lx, ly, a, breadth * g, flat, more)
     else ribbon(c, lx, ly, s => breadth * scroll(s / steps) * (0.3 + 0.7 * g) + more)
+  })
+}
+
+/** The way that a sprout takes when it has grown so much, from 0 to 1, and its direction at the end. */
+function shoot([at, side, length, turn, , kind]: Sprout, way: Way, g: number) {
+  const i = Math.round(at * (way.x.length - 1)), steps = 22, step = (length * g) / steps, living = kind === 'leaf' || kind === 'bud'
+  // It comes out rolled up, and opens as it grows.
+  const curl = side * (living ? turn + 1.6 * (1 - g) : turn * (1.9 - 0.9 * g)), x = [way.x[i]], y = [way.y[i]]
+  let heading = way.heading[i] + side * (living ? 0.9 : 0.35)
+  for (let s = 1; s <= steps; s++) {
+    heading += (curl / steps) * (kind ? 0.6 + 0.8 * (s / steps) : 0.35 + 1.3 * (s / steps))
+    x.push(x[s - 1] + Math.cos(heading) * step)
+    y.push(y[s - 1] + Math.sin(heading) * step)
   }
+  return { x, y, heading }
 }
 
 /** Breadth of a gilded leaf from its foot to its end: a thin stalk, a full belly beyond the middle, and a rounded tip. */

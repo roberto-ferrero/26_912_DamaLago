@@ -62,7 +62,7 @@ Un cuadro detiene el tiempo. Aquí el tiempo vuelve a correr, pero la historia n
 
 ### Las palabras de la reina
 
-Cuando el marco termina de abrirse, sobre la orilla oscura se pinta una gran «S» de oro. De ella nace una planta que empieza siendo voluta dorada, como en las capitulares de los libros antiguos, y al salir de la letra cobra vida y florece en rosas silvestres, como las que Millais pintó sobre el agua. Después, una pluma invisible escribe a su lado, trazo a trazo, el relato de Gertrudis, que se queda en la escena. La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «s» larga dentro de las palabras, la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
+Cuando el marco termina de abrirse, sobre la orilla oscura se pinta una gran «S» de oro. De ella nace una planta que empieza siendo voluta dorada, como en las capitulares de los libros antiguos, y al salir de la letra cobra vida y florece en rosas silvestres, como las que Millais pintó sobre el agua. Después, una pluma invisible escribe a su lado, trazo a trazo, el relato de Gertrudis, que se queda en la escena. De vez en cuando, una hoja o una rosa se suelta de la capitular, cae al río y se aleja con la corriente, y en su lugar brota otra. La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «s» larga dentro de las palabras, la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
 
 ### Sigue siendo pintura
 

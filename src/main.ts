@@ -10,6 +10,7 @@ import { banks } from './scene/banks'
 import { crowds, showAll } from './scene/crowds'
 import { dragonflies } from './scene/dragonflies'
 import { Drifters } from './scene/drifters'
+import { Fallen } from './scene/fallen'
 import { flowers } from './scene/flowers'
 import { ophelia3d } from './scene/ophelia'
 import { above, river } from './scene/river'
@@ -51,8 +52,9 @@ async function start() {
   const blooms = flowers()
   blooms.name = 'flowers'
   drifters.mesh.name = 'petals'
-  const insects = dragonflies()
-  scene.add(blooms, above(drifters.mesh), above(insects.group), above(pollen()))
+  const insects = dragonflies(), fallen = new Fallen()
+  fallen.group.name = 'fallen'
+  scene.add(blooms, above(drifters.mesh), above(insects.group), above(fallen.group), above(pollen()))
   const structure = createStructure(scene), free = new FreeCamera(rig, canvas)
   const picture = new Picture(renderer, scene, rig.camera)
 
@@ -82,7 +84,11 @@ async function start() {
   const backend = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL 2'
   document.documentElement.dataset.backend = backend
 
-  const writing = new Writing(stage)
+  let eye = rig.camera
+  const writing = new Writing(stage, (picture, leaf, x, y, size) => {
+    const { clientWidth: w, clientHeight: h } = stage
+    fallen.drop(picture, leaf, (2 * x) / w - 1, 1 - (2 * y) / h, size / h, eye)
+  })
   if (query.has('still')) {
     // Single frames on demand, used to check the framing against the painting.
     const pose = (time: number, yaw: number, pitch: number) => {
@@ -111,7 +117,7 @@ async function start() {
         }
         picture.render(rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality, writing
+      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality, writing, fallen
     })
     return
   }
@@ -176,6 +182,8 @@ async function start() {
     rig.step(delta)
     animate(clock)
     const camera = free.step(delta), start = performance.now()
+    eye = camera
+    fallen.update(delta * tempo.now)
     showAll(camera !== rig.camera || uncounted())
     picture.render(camera)
     if (!opening()) {

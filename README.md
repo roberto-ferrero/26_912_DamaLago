@@ -11,6 +11,12 @@ npm run build
 npx vite build --mode single   # one self-contained HTML file
 ```
 
+`npm run dev` and `npm run preview` also serve the project over HTTPS to the local network, at
+the *Wi-Fi* address that they print (port 5443). WebGPU only works on secure pages, so other
+computers need that address and not a plain `http` one. The certificate is made on the spot:
+the browser warns about it the first time, and the visit can go on from *Advanced*. On Windows
+the firewall must let Node.js through on private networks.
+
 Useful parameters: `?webgl` forces WebGL 2, `?direct` skips the intro, `?panel`
 opens the control panel.
 

@@ -1,7 +1,8 @@
 import { smooth } from '../random'
 import type { Row, Stroke } from './hand'
 
-const INK = '#dfe17f'
+/** The green of the title, with more light. */
+const INK = '#c5d297'
 /** Of all that is written, chosen by Roberto. */
 const PACE = 2.2
 /** Speed of the pen, in heights of an x per second, and what it takes to lift it and carry it elsewhere. */

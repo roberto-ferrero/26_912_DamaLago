@@ -1,5 +1,9 @@
 @import '@fontsource-variable/asap/index.css';
 
+/* The title is set in Caslon, which the printers of London had just brought back when Millais painted this. The second cut is for small sizes. */
+@font-face { font-family: Caslon; src: url('@fontsource/libre-caslon-display/files/libre-caslon-display-latin-400-normal.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Caslon Small'; src: url('@fontsource/libre-caslon-text/files/libre-caslon-text-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 :root { --primary: #9fb56a; --paper: #f1eee5; --type: 'Asap Variable', Asap, system-ui, sans-serif; }
@@ -42,11 +46,11 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 
 #premiere { position: fixed; inset: 0; z-index: 1000; overflow: hidden; display: grid; grid-template-columns: 52% 48%; align-items: center; padding: 0 6vw; background: #000; color: #fff; }
 .cover { text-align: center; position: relative; z-index: 1; transition: opacity .52s .08s; }
-.cover h1 { font-size: min(6.4vw, 12vh); line-height: 1.04; font-weight: 410; letter-spacing: -.032em; color: var(--primary); margin: 0; animation: arrive 1s both; }
+.cover h1 { font-size: min(6.4vw, 12vh); line-height: 1.04; font-family: Caslon, serif; font-weight: 400; letter-spacing: .01em; color: var(--primary); margin: 0; animation: arrive 1s both; }
 .cover h1 span { display: block; text-transform: uppercase; white-space: nowrap; transition: opacity .52s .08s, translate .56s ease-in; }
-.cover h1 small { display: block; font-size: .4em; color: #f5f0eb; margin-top: .32em; font-weight: 400; letter-spacing: -.018em; animation: arrive .85s .29s both; }
+.cover h1 small { display: block; font-size: .4em; color: #f5f0eb; margin-top: .32em; letter-spacing: 0; animation: arrive .85s .29s both; }
 /* Lines of Hamlet, written while all loads. */
-#verse { display: block; width: min(100%, calc(38dvh * var(--aspect))); aspect-ratio: var(--aspect); margin: clamp(18px, 5vh, 60px) auto 0; }
+#verse { display: block; width: min(100%, calc(34dvh * var(--aspect))); aspect-ratio: var(--aspect); margin: clamp(18px, 5vh, 60px) auto 0; }
 /* The two buttons take the place of the bar. */
 .foot { display: grid; align-items: center; margin-top: clamp(18px, 5vh, 60px); }
 .foot > * { grid-area: 1 / 1; transition: opacity .5s, visibility .5s; }
@@ -72,8 +76,8 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #premiere.framed #print { outline: none; box-shadow: none; }
 
 #title, #vitals, .credit, #sound, #cinemaBar { position: fixed; z-index: 1001; }
-#title { left: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; gap: .4em; font-size: clamp(13px, 1.1vw, 20px); color: #c6c3be; transition: opacity .55s; }
-#title strong { font-weight: 500; font-size: 1.25em; color: var(--primary); }
+#title { left: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; gap: .45em; font: clamp(12px, 1vw, 18px) 'Caslon Small', serif; color: #c6c3be; transition: opacity .55s; }
+#title strong { font-weight: 400; font-size: 1.25em; color: var(--primary); }
 #vitals { right: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; font-size: clamp(10px, .72vw, 13px); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #7d7a75; transition: opacity 1.2s .4s; }
 .opening #title, .opening #cinemaBar, .opening #vitals { opacity: 0; visibility: hidden; }
 .credit { right: max(2.2vw, 14px); bottom: max(10px, calc((min(var(--band), 90px) - 20px) / 2)); font-size: clamp(11px, .82vw, 15px); line-height: 1.35; color: #c6c3be; text-align: right; }

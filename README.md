@@ -43,4 +43,5 @@ The recording is not in the repository; the experience looks for it at
 Every build carries `contexto.md` (from `public/`): the story of the painting, and how the experience takes
 us into it, in Spanish.
 
-Reference image: Google Art Project, public domain. Typeface: Asap, SIL Open Font License.
+Reference image: Google Art Project, public domain. Typefaces: Libre Caslon for the title and Asap for the rest,
+SIL Open Font License.

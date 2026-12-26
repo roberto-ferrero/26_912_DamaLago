@@ -255,8 +255,8 @@ const APART: Record<string, number> = { cl: 0.2, ch: 0.12, wi: 0.14, 's…': 0.3
 /** The letter that opens the text is so much taller than the rest, and written with so much more ink. */
 const GREAT = 1.6, FULL = 1.85
 
-/** `TIGHT`: how much of its natural room each letter takes. */
-const SLANT = 0.2, SPACE = 0.8, TIGHT = 0.93, FINE = 0.03
+/** `WIDE`: how much broader than drawn the letters are made. `TIGHT`: how much of its natural room each of them takes. */
+const SLANT = 0.2, SPACE = 0.9, WIDE = 1.05, TIGHT = 1.05, FINE = 0.03
 /** The quill is cut broad and held askew: up to the right it draws hairlines, and down to the right its whole width. */
 const NIB = Math.PI * 0.24, THIN = 0.048, BROAD = 0.196
 
@@ -333,7 +333,7 @@ export function write(text: string, seed: number, opens = false, closes = false)
       if (w) x += letter.clear ?? 0
       if (i) x += APART[word[i - 1] + word[i]] ?? 0
       // Nor is a form ever made twice alike: its proportions, its lean, its limbs and every bend change a little.
-      const great = opens && w + i === 0, size = (1 + r.spread(0.07)) * (great ? GREAT : 1), lean = SLANT + r.spread(0.06), rise = r.spread(0.05), wide = 1 + r.spread(0.13), up = 1 + r.spread(0.13), down = 1 + r.spread(0.2)
+      const great = opens && w + i === 0, size = (1 + r.spread(0.07)) * (great ? GREAT : 1), lean = SLANT + r.spread(0.06), rise = r.spread(0.05), wide = WIDE + r.spread(0.13), up = 1 + r.spread(0.13), down = 1 + r.spread(0.2)
       const belly = r.spread(0.09), phase = r.range(0, 6.3), hand = 1 + r.spread(0.16)
       const place = (path: Path): Point[] => path.map(([px, py, corner]) => {
         const tall = py > 1 ? 1 + (py - 1) * up : py < 0 ? py * down : py, h = tall * size + rise + r.spread(0.035)

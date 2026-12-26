@@ -1,4 +1,5 @@
 import { smooth } from '../random'
+import { Current } from './current'
 import { write, type Row, type Stroke } from './hand'
 
 /** The queen tells of the death of Ophelia: Hamlet, act IV, scene VII. */
@@ -13,14 +14,12 @@ const LINES = [
 /** Edited live from the control panel. `height` goes from the head of Ophelia, at 0, to the upper edge, at 1. */
 export const script = { on: true, speed: 1, size: 1, height: 0.62, ink: '#f4ecd6' }
 
-/** In seconds: before the first line, a line at rest once written, its fading, and until the next one. */
-const BEFORE = 2.2, REST = 1.9, FADE = 1.7, BETWEEN = 0.45
+/** In seconds: before the first line, a line at rest once written, and the start that the water has over the next one. */
+const BEFORE = 2.2, REST = 1.9, AHEAD = 3.2
 /** Speed of the pen, in heights of an x per second, and what it takes to lift it and carry it elsewhere. */
 const PEN = 27, LIFT = 0.035, CARRY = 0.018, LONGEST_CARRY = 0.22
 /** Top of her head: below the middle of the screen, in widths of the painting. */
 const HEAD = 0.0175
-/** How far a line rises while it fades, to leave its place to the next one, in the same heights. */
-const RISE = 2.6
 /** Room under the last row for tails and flourishes. */
 const TAILS = 2.4
 /** Ink that a dip of the quill holds, in the same heights: it goes pale little by little. */
@@ -32,10 +31,12 @@ const SHADE = 1 / 7
 
 interface Move { stroke: Stroke; x: number; y: number; start: number; times: number[]; ink: number }
 
-/** Lines written with a quill over the scene, one after another. Each one fades before the next is begun. */
+/** Lines written with a quill over the scene, one after another. The river carries each away, and leaves room for the next. */
 export class Writing {
   private paper = document.createElement('canvas')
   private shade = document.createElement('canvas')
+  private water = document.createElement('canvas')
+  private current = new Current(this.water)
   private moves: Move[] = []
   private line = 0
   private time = -BEFORE
@@ -46,10 +47,13 @@ export class Writing {
   private move = 0
   private point = 0
   private look = ''
+  private pool = ''
+  /** The line has been given to the river. */
+  private gone = false
   private done = false
 
   constructor(private stage: HTMLElement) {
-    for (const [canvas, name] of [[this.shade, 'shade'], [this.paper, 'ink']] as const) {
+    for (const [canvas, name] of [[this.shade, 'shade'], [this.water, 'water'], [this.paper, 'ink']] as const) {
       canvas.className = `writing ${name}`
       stage.append(canvas)
     }
@@ -57,38 +61,44 @@ export class Writing {
     this.paper.lang = 'es'
   }
 
-  /** Begins again from the first line. */
-  restart() {
+  /** Begins again, from the first line or from another. */
+  restart(line = 0) {
     script.on = true
-    this.line = 0
+    this.line = line
     this.time = -0.4
-    this.done = false
+    this.gone = this.done = false
     this.look = ''
+    this.current.clear()
   }
 
   step(delta: number) {
     const shown = script.on && !this.done
-    this.paper.hidden = this.shade.hidden = !shown
+    this.paper.hidden = this.shade.hidden = this.water.hidden = !shown
     if (!shown) return
     this.time += delta * (this.time > 0 && this.time < this.length ? script.speed : 1)
-    if (this.time > this.length + REST + FADE + BETWEEN) {
+    const last = this.line === LINES.length - 1
+    if (this.gone && !last && this.time > this.length + REST + AHEAD) {
+      this.line++
       this.time = 0
+      this.gone = false
       this.look = ''
-      if (++this.line === LINES.length) {
-        this.done = true
-        return
-      }
+    }
+    if (this.gone && last && !this.current.running) {
+      this.done = true
+      return
     }
     this.draw()
+    this.current.step(delta, this.stage.clientWidth)
   }
 
-  /** For checking: a line as it is at a given second. */
+  /** For checking: a line as it is some seconds after it was begun. */
   still(line: number, time: number) {
-    this.line = line
-    this.time = time
-    this.look = ''
+    this.restart(line)
+    this.time = 0
     this.draw()
-    return this.length
+    const { length } = this
+    for (let t = 0; t < time; t += 1 / 60) this.step(1 / 60)
+    return length
   }
 
   private draw() {
@@ -97,11 +107,12 @@ export class Writing {
       this.look = look
       this.lay(w, h)
     }
-    const faded = 1 - smooth(this.length + REST, this.length + REST + FADE, this.time)
-    const risen = this.length + REST - 0.25, up = smooth(risen, risen + FADE * 1.25, this.time) * RISE * this.unit
-    this.paper.style.transform = this.shade.style.transform = up ? `translateY(${-up.toFixed(2)}px)` : ''
-    this.paper.style.opacity = String(faded)
-    this.shade.style.opacity = String(faded * 0.62)
+    const loose = this.time - this.length - REST
+    if (loose > 0 && !this.gone) this.release()
+    const left = 1 - smooth(0, 1.5, loose)
+    this.shade.style.opacity = String(left * 0.62)
+    this.shade.style.transform = loose > 0 ? `translateX(${(1.6 * loose ** 2 * this.unit).toFixed(1)}px)` : ''
+    if (this.gone) return
     while (this.move < this.moves.length) {
       const m = this.moves[this.move]
       if (this.time < m.start) return
@@ -113,6 +124,25 @@ export class Writing {
       this.move++
       this.point = 0
     }
+  }
+
+  /** Lifts the line from the paper, stroke by stroke, and gives it to the river. */
+  private release() {
+    this.gone = true
+    const { unit, moves } = this
+    // The water works in the pixels of the screen, and the pen in those of its sheet.
+    const down = this.paper.offsetTop - this.water.offsetTop
+    const strokes = moves.map(({ stroke, x, y, ink }) => ({
+      x: stroke.x.map(v => x + v * unit), y: stroke.y.map(v => y + down - v * unit), width: stroke.width.map(v => v * unit), ink: this.tint(ink + stroke.length / 2)
+    }))
+    const ends = strokes.flatMap(s => [s.x[0], s.x[s.x.length - 1]])
+    this.current.take(strokes, unit, Math.min(...ends), Math.max(...ends))
+    this.paper.getContext('2d')!.clearRect(0, 0, this.paper.width, this.paper.height)
+  }
+
+  /** The colour of the ink once the quill has written so much since the start. */
+  private tint(spent: number) {
+    return tone(script.ink, 1 - 0.2 * ((spent % DIP) / DIP) ** 1.6)
   }
 
   /** Chooses the size for the screen, and plans every movement of the pen. */
@@ -166,6 +196,17 @@ export class Writing {
       c.setTransform(canvas.width / w, 0, 0, canvas.height / tall, 0, 0)
       c.lineCap = 'round'
     }
+    // The water spreads wider than the line. Resizing it would also lose what it still carries from the last one.
+    const from = w < h ? 0 : Math.max(0, Math.round(line - 9 * unit)), deep = Math.min(h - from, w < h ? h : Math.ceil(21 * unit)), size = [w, h, scale, deep, from].join()
+    if (size !== this.pool) {
+      this.pool = size
+      this.current.clear()
+      this.water.width = Math.ceil(w * scale)
+      this.water.height = Math.ceil(deep * scale)
+      this.water.style.top = `${from}px`
+      this.water.style.height = `${deep}px`
+      this.water.getContext('2d')!.setTransform(this.water.width / w, 0, 0, this.water.height / deep, 0, 0)
+    }
   }
 
   private trace(m: Move, from: number, to: number) {
@@ -173,8 +214,7 @@ export class Writing {
     shade.strokeStyle = '#050703'
     for (let i = from + 1; i <= to; i++) {
       const ax = x + stroke.x[i - 1] * unit, ay = y - stroke.y[i - 1] * unit, bx = x + stroke.x[i] * unit, by = y - stroke.y[i] * unit
-      const dry = ((m.ink + (stroke.length * i) / stroke.x.length) % DIP) / DIP
-      ink.strokeStyle = tone(script.ink, 1 - 0.2 * dry ** 1.6)
+      ink.strokeStyle = this.tint(m.ink + (stroke.length * i) / stroke.x.length)
       ink.lineWidth = Math.max(1, stroke.width[i] * unit)
       shade.lineWidth = Math.max(9, stroke.width[i] * unit + 0.5 * unit)
       for (const c of [shade, ink]) {

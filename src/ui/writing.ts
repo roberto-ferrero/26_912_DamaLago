@@ -31,7 +31,7 @@ export type Language = keyof typeof SPEECHES
 const BESIDE = 2
 
 /** Edited live from the control panel. `speed` is the pace of all that is written, and `back` that of all that is undone. */
-export const script = { on: true, speed: 2.2, back: 4, size: 1, ink: '#fbf6ea', shadow: 0.6, falls: 1 }
+export const script = { on: true, speed: 2.2, back: 4, size: 1, ink: '#dfe17f', shadow: 0.6, falls: 1 }
 
 /** In seconds: before the button shows, from the click to the first word, and what the whole text stays. */
 const BEFORE = 1.8, WORDS = 1.5, HOLD = 30

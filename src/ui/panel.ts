@@ -73,6 +73,7 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   lines.add(script, 'on').name('Lines of Hamlet').listen()
   lines.add({ again: refresh.write }, 'again').name('Write them again')
   lines.add(script, 'speed', 0.25, 3, 0.05).name('Speed of the pen')
+  lines.add(script, 'back', 0.25, 8, 0.05).name('Speed of the undoing')
   lines.add(script, 'size', 0.5, 1.6, 0.01).name('Size')
   lines.addColor(script, 'ink').name('Ink')
   lines.add(script, 'shadow', 0, 1, 0.01).name('Shadow')

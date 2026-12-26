@@ -15,8 +15,8 @@ const SEEDS = [7, 20, 33, 46, 62]
 /** Rows that stand beside the capital. */
 const BESIDE = 2
 
-/** Edited live from the control panel. */
-export const script = { on: true, speed: 1, size: 1, ink: '#fbf6ea', shadow: 0.6, falls: 1 }
+/** Edited live from the control panel. `speed` is the pace of all that is written, and `back` that of all that is undone. */
+export const script = { on: true, speed: 2.2, back: 4, size: 1, ink: '#fbf6ea', shadow: 0.6, falls: 1 }
 
 /** In seconds: before the button shows, from the click to the first word, and what the whole text stays. */
 const BEFORE = 1.8, WORDS = 1.5, HOLD = 30
@@ -165,7 +165,8 @@ export class Writing {
       this.button.hidden = true
       return
     }
-    this.capital.now += delta
+    // What fell grows again at the pace of all the rest, so that nothing is missing when the capital gathers.
+    this.capital.now += delta * (this.state === 'folding' ? script.back : 1)
     if (this.state === 'folded') {
       const warm = this.pointed ? 1 : 0
       if (this.time < 0 || Math.abs(this.warm - warm) > 0.002) this.settled = false
@@ -176,7 +177,7 @@ export class Writing {
       this.time += delta * (this.time < length ? script.speed : 1)
       if (this.time > length && !this.near && !this.pointed && (this.stayed += delta) > HOLD) this.fold()
     } else {
-      this.away += delta * script.speed
+      this.away += delta * script.back
       // The plant gathers fast at first, and comes to rest little by little in the button.
       const left = 1 - Math.min(1, Math.max(0, this.away - this.undoing + OVERLAP) / GATHER)
       // By now what fell has grown again.

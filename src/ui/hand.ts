@@ -91,9 +91,15 @@ const LETTERS: Record<string, readonly Letter[]> = {
     { width: 0.9, to: true, strokes: [[[0.18, 0.96], [0.04, 0.6], [0.12, 0.16], [0.38, 0.14], [0.64, 0.94, 1], [0.64, 0], [0.36, -0.9], [-0.3, -1.3], [-0.92, -1.06], [-0.8, -0.66], [-0.2, -0.5]], [[-0.04, 0.9], [0.36, 1.02], [0.94, 0.98]]] },
     { width: 0.88, to: true, strokes: [[[0.12, 0.92], [0.06, 0.42], [0.2, 0.06], [0.44, 0.3], [0.62, 0.9, 1], [0.58, 0], [0.5, -0.8], [0.2, -1.2], [-0.1, -1.06]], [[0.02, 0.98], [0.44, 0.94], [0.92, 1.02]]] }
   ],
-  // Its arch has shrunk to a bend, and the limb swings below the line and up again to the next letter.
+  // The clerks shrank its arch to a bend and swung the limb below the line, and it was hard to read: here the arch is kept.
   h: [
-    { width: 0.86, from: true, to: true, strokes: [[[0.1, 0.92], [0.44, 1.5], [0.42, 1.92], [0.2, 1.86], [0.1, 1.3], [0.08, 0.5], [0.26, 0.42], [0.44, 0.24], [0.3, -0.22], [-0.2, -0.66], [-0.3, -1.06], [0.04, -1.2], [0.46, -0.78], [0.72, 0.1], [0.94, 0.7]]] }
+    { width: 0.98, from: true, to: true, strokes: [[[0.06, 0.8], [0.42, 1.6], [0.44, 2.04], [0.26, 2.06], [0.14, 1.4], [0.08, 0.03, 1], [0.22, 0.62], [0.48, 1], [0.62, 0.72], [0.56, 0.2], [0.7, 0.01], [1.02, 0.36]]] },
+    { width: 0.94, from: true, to: true, strokes: [[[0.1, 0.92], [0.46, 1.72], [0.4, 2.12], [0.2, 1.9], [0.12, 1.2], [0.06, 0.02, 1], [0.26, 0.66], [0.5, 0.92], [0.6, 0.6], [0.54, 0.16], [0.66, 0], [0.98, 0.3]]] },
+    { width: 0.98, from: true, to: true, strokes: [[[0.04, 0.74], [0.36, 1.5], [0.5, 2], [0.34, 2.16], [0.18, 1.6], [0.1, 0.05, 1], [0.2, 0.56], [0.44, 1.02], [0.64, 0.8], [0.6, 0.24], [0.72, 0.03], [1.04, 0.4]]] }
+  ],
+  // At the end of a word the limb does swing below the line.
+  h$: [
+    { width: 0.9, from: true, strokes: [[[0.06, 0.8], [0.42, 1.6], [0.44, 2.04], [0.26, 2.06], [0.14, 1.4], [0.08, 0.03, 1], [0.22, 0.62], [0.48, 1], [0.66, 0.66], [0.6, 0], [0.34, -0.5], [-0.02, -0.72], [-0.24, -0.56]]] }
   ],
   i: [
     { width: 0.42, from: true, to: true, strokes: [[[0, 0.72], [0.17, 1, 1], [0.11, 0.24], [0.24, 0.02], [0.5, 0.36]]], late: DOT },
@@ -102,6 +108,10 @@ const LETTERS: Record<string, readonly Letter[]> = {
   ],
   j: [
     { width: 0.44, from: true, strokes: [[[0, 0.72], [0.2, 1, 1], [0.2, 0.1], [0.04, -0.62], [-0.34, -1.04], [-0.62, -0.88]]], late: DOT }
+  ],
+  // The loop of an l, and against it a small bowl and a leg.
+  k: [
+    { width: 0.88, to: true, strokes: [[[0.06, 0.8], [0.4, 1.6], [0.46, 2.12], [0.28, 2.18], [0.14, 1.6], [0.08, 0.6], [0.04, -0.02]], [[0.1, 0.56], [0.36, 1], [0.6, 0.92], [0.48, 0.62], [0.18, 0.5, 1], [0.42, 0.34], [0.62, 0.02], [0.94, 0.32]]] }
   ],
   l: [
     { width: 0.46, from: true, to: true, strokes: [[[0, 0.5], [0.34, 1.4], [0.46, 2.1], [0.3, 2.28], [0.16, 1.8], [0.08, 0.5], [0.22, 0.02], [0.52, 0.36]]] }
@@ -178,6 +188,15 @@ const LETTERS: Record<string, readonly Letter[]> = {
   v: [
     { width: 0.78, from: true, strokes: [[[0, 0.74], [0.16, 1.04, 1], [0.12, 0.4], [0.22, 0.02], [0.52, 0.2], [0.64, 0.7], [0.46, 1.02], [0.3, 0.84]]] }
   ],
+  w: [
+    { width: 1.24, from: true, strokes: [[[0, 0.72], [0.16, 1.04, 1], [0.1, 0.34], [0.24, 0.02], [0.46, 0.3], [0.6, 0.96, 1], [0.56, 0.3], [0.7, 0.02], [0.98, 0.24], [1.08, 0.74], [0.92, 1.04], [0.78, 0.86]]] },
+    { width: 1.2, from: true, strokes: [[[0, 0.64], [0.14, 0.98, 1], [0.08, 0.26], [0.26, 0], [0.48, 0.4], [0.58, 1, 1], [0.54, 0.22], [0.74, 0], [1, 0.36], [1.04, 0.92], [1.3, 0.86]]] }
+  ],
+  // At the start of a word, its first limb comes from higher up.
+  'w^': [
+    { width: 1.24, strokes: [[[-0.24, 1.02], [0.04, 1.42], [0.18, 1.16], [0.1, 0.36], [0.26, 0.01], [0.48, 0.32], [0.62, 1, 1], [0.56, 0.3], [0.72, 0.02], [1, 0.26], [1.1, 0.78], [0.92, 1.08], [0.78, 0.88]]] },
+    { width: 1.22, strokes: [[[-0.1, 1.5], [0.16, 1.3], [0.1, 0.4], [0.24, 0], [0.48, 0.36], [0.6, 1.02, 1], [0.56, 0.26], [0.74, 0], [1.02, 0.34], [1.06, 0.9], [0.86, 1.02]]] }
+  ],
   x: [
     { width: 0.8, strokes: [[[0, 0.82], [0.2, 1], [0.36, 0.6], [0.5, 0.08], [0.68, 0.06], [0.8, 0.24]], [[0.74, 1], [0.44, 0.6], [0.02, -0.1], [-0.3, -0.62]]] }
   ],
@@ -187,6 +206,14 @@ const LETTERS: Record<string, readonly Letter[]> = {
   z: [
     { width: 0.7, strokes: [[[0.04, 0.92], [0.3, 1.04], [0.56, 0.94, 1], [0.2, 0.44, 1], [0.48, 0.42], [0.56, 0.02], [0.3, -0.5], [-0.14, -0.72], [-0.34, -0.52]]] }
   ],
+  // Great letters that open the lines. The A has a hat, and a bar that comes back from its foot.
+  A: [
+    { width: 1.3, to: true, heavy: 1, strokes: [[[0.84, 1.8], [0.62, 1.2], [0.32, 0.36], [0.02, -0.06], [-0.3, 0.02], [-0.28, 0.3]], [[0.3, 1.74], [0.56, 2.02], [0.86, 1.84], [0.92, 1.1], [0.98, 0.26], [1.12, 0], [1.38, 0.3]], [[0.14, 0.58], [0.5, 0.74], [1.12, 0.66]]] },
+    { width: 1.32, to: true, heavy: 1, strokes: [[[0.8, 1.86], [0.56, 1.1], [0.26, 0.24], [-0.06, -0.12], [-0.42, 0.06]], [[0.2, 1.9], [0.5, 1.94], [0.82, 1.9, 1], [0.9, 1.1], [0.98, 0.24], [1.14, 0], [1.4, 0.34]], [[0.08, 0.66], [0.46, 0.62], [1.14, 0.76]]] }
+  ],
+  W: [
+    { width: 1.92, heavy: 0, strokes: [[[-0.3, 1.3], [-0.08, 1.78], [0.22, 1.8], [0.3, 1.2], [0.3, 0.4], [0.46, 0], [0.78, 0.44], [1.02, 1.62, 1], [1, 0.56], [1.14, 0], [1.5, 0.34], [1.78, 1.2], [1.7, 1.86], [1.42, 1.8], [1.48, 1.44]]] }
+  ],
   // The curve of the capital wraps itself in its own tail.
   S: [
     { width: 1.5, strokes: [[[1.24, 1.6], [1.2, 2.04], [0.78, 2.14], [0.46, 1.76], [0.64, 1.32], [1.06, 0.92], [1.08, 0.32], [0.64, -0.08], [-0.02, 0.08], [-0.46, 0.8], [-0.24, 1.8], [0.5, 2.54], [1.5, 2.66], [2.2, 2.3], [2.16, 1.96]]] }
@@ -195,6 +222,8 @@ const LETTERS: Record<string, readonly Letter[]> = {
     { width: 0.3, strokes: [[[0.1, 0.1], [0.16, 0.02], [0.1, -0.2], [-0.06, -0.42]]] },
     { width: 0.3, strokes: [[[0.06, 0.12], [0.18, 0.06], [0.14, -0.3], [-0.2, -0.72]]] }
   ],
+  '-': [{ width: 0.68, strokes: [[[0.04, 0.5], [0.28, 0.6], [0.58, 0.52]]] }],
+  '…': [{ width: 1.5, strokes: [[[0.08, 0.1], [0.14, 0.04], [0.17, 0.03]], [[0.6, 0.12], [0.66, 0.06], [0.69, 0.04]], [[1.14, 0.09], [1.2, 0.03], [1.22, 0.02]]] }],
   '.': [{ width: 0.3, strokes: [[[0.08, 0.1], [0.14, 0.04], [0.17, 0.03]]] }]
 }
 
@@ -210,11 +239,14 @@ const APPROACHES: Record<string, readonly Path[]> = {
 const CLOSING: Path = [[0.9, 2.1], [1.5, 1.5], [1.66, 0.5], [1.16, -0.6], [-0.2, -1.42], [-2.6, -1.72], [-5.2, -1.5], [-6.4, -1.06], [-6.1, -0.84]]
 
 /** The places where a letter may have a form of its own: `^^` opens the line, `^` the word, and `$` ends it. */
-const places = (word: string, i: number, w: number) => [i + w === 0 ? '^^' : '', i === 0 ? '^' : '', /[a-zS]/.test(word[i + 1] ?? '') ? '' : '$'].filter(Boolean)
+const places = (word: string, i: number, w: number) => [i + w === 0 ? '^^' : '', i === 0 ? '^' : '', /[a-zA-Z]/.test(word[i + 1] ?? '') ? '' : '$'].filter(Boolean)
 
 /** One movement of the pen on the paper: points a small distance apart, and how wide the ink is at each. */
 export interface Stroke { x: number[]; y: number[]; width: number[]; length: number }
 export interface Row { strokes: Stroke[]; width: number }
+
+/** Pairs that would be taken for another letter if they stood as close as the rest. */
+const APART: Record<string, number> = { cl: 0.2, ch: 0.12, wi: 0.14, 's…': 0.3 }
 
 /** `TIGHT`: how much of its natural room each letter takes. */
 const SLANT = 0.2, SPACE = 0.8, TIGHT = 0.93, FINE = 0.03
@@ -292,6 +324,7 @@ export function write(text: string, seed: number, closes = false): Row {
       }
       const letter = choose(word, i, w)
       if (w) x += letter.clear ?? 0
+      if (i) x += APART[word[i - 1] + word[i]] ?? 0
       // Nor is a form ever made twice alike: its proportions, its lean, its limbs and every bend change a little.
       const size = 1 + r.spread(0.07), lean = SLANT + r.spread(0.06), rise = r.spread(0.05), wide = 1 + r.spread(0.13), up = 1 + r.spread(0.13), down = 1 + r.spread(0.2)
       const belly = r.spread(0.09), phase = r.range(0, 6.3), hand = 1 + r.spread(0.16)

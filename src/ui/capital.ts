@@ -1,62 +1,9 @@
 import { random, smooth } from '../random'
 import { FLOWER, drawEmblem } from './emblem'
-
-/**
- * The great S that opens the text, as the illuminators drew them: a Roman letter in gold relief, and a plant that
- * grows out of it. It is born as a scroll of gilded leaves, and comes to life as it leaves the letter: there it is a
- * wild rose, like the one over the water in the painting. Everything is given on a sheet of 640 x 710, with y downwards.
- */
-export const CAPITAL = { width: 640, height: 710 }
-
-type Point = readonly [x: number, y: number, corner?: 1]
-/** `at`, along the stem from 0 to 1; `side`, 1 to its right and -1 to its left; how much it turns, in radians; its breadth. */
-type Sprout = readonly [at: number, side: 1 | -1, length: number, turn: number, breadth: number, kind?: 'tendril' | 'leaf' | 'bud']
-interface Stem { points: readonly Point[]; breadth: number; start: number; time: number; sprouts?: readonly Sprout[]; rose?: number; /** Where along it the gold turns green. */ alive?: readonly [number, number]; /** It grows from its end. */ back?: true }
-
-const LETTER: readonly Point[] = [
-  [533, 4, 1], [527, 110], [523, 218, 1], [494, 148], [436, 82], [350, 47], [272, 50], [220, 88], [207, 146], [232, 206], [302, 256],
-  [402, 302], [496, 366], [562, 448], [580, 536], [553, 622], [478, 686], [362, 708], [262, 692], [186, 668], [148, 672], [124, 700, 1],
-  [114, 640], [111, 456, 1], [124, 466], [152, 548], [212, 618], [292, 656], [372, 658], [440, 630], [480, 576], [478, 506], [438, 448],
-  [358, 398], [258, 352], [170, 290], [122, 212], [115, 138], [152, 64], [230, 16], [322, 2], [404, 16], [462, 38], [498, 36], [533, 4, 1]
-]
-/** The way of the brush along it, and half of what it covers at each point. */
-const BRUSH: readonly (readonly [number, number, number])[] = [
-  [528, 110, 125], [470, 70, 90], [390, 30, 62], [290, 24, 62], [200, 62, 66], [160, 140, 66], [190, 230, 72], [280, 304, 74], [390, 352, 74], [478, 410, 74],
-  [530, 500, 72], [520, 590, 72], [450, 660, 66], [350, 684, 62], [240, 660, 78], [170, 620, 100], [118, 580, 135]
-]
-/** The middle of the gold. */
-const SPINE: readonly Point[] = [
-  [512, 150], [470, 84], [400, 36], [310, 24], [222, 48], [166, 104], [160, 176], [206, 254], [296, 312], [396, 356], [480, 418], [530, 500], [518, 590], [450, 656], [350, 684], [250, 672], [180, 632], [132, 560]
-]
-
-const PLANT: readonly Stem[] = [
-  // Between the foot of the lower bowl and the first rose. The rose was there before, as the flower of the button, and the stem comes down from it.
-  { points: [[318, 662], [312, 590], [290, 520], [246, 446], [176, 388], [104, 336], [44, 270], [12, 196], [14, 120], [22, 62]], breadth: 11, start: 0.7, time: 2.6, back: true, rose: 82, alive: [0.34, 0.6], sprouts: [
-    [0.07, -1, 128, 4.2, 15, 'tendril'], [0.17, -1, 168, 2.9, 31], [0.24, 1, 92, 1.5, 20], [0.36, 1, 60, 1.6, 16], [0.42, -1, 58, 1.8, 15], [0.5, 1, 62, 1.9, 17],
-    [0.62, 1, 86, 0.5, 48, 'leaf'], [0.61, -1, 112, -0.5, 58, 'leaf'], [0.74, -1, 104, 0.7, 54, 'leaf'], [0.78, 1, 92, 0.5, 50, 'leaf'], [0.7, -1, 74, -1.1, 30, 'bud']
-  ] },
-  { points: [[328, 662], [334, 604], [352, 552], [392, 512], [438, 500]], breadth: 10, start: 2.4, time: 1.5, sprouts: [
-    [0.16, 1, 170, 4.7, 14, 'tendril'], [0.42, -1, 74, 1.5, 19], [0.62, 1, 92, 2.2, 24], [0.74, -1, 62, 1.8, 17], [0.95, 1, 40, 1.6, 14]
-  ] },
-  // A branch goes down to the second rose.
-  { points: [[176, 388], [110, 392], [52, 430], [26, 492], [34, 560], [66, 622]], breadth: 10, start: 1.9, time: 1.6, rose: 88, alive: [-0.2, 0.3], sprouts: [
-    [0.2, -1, 84, -0.6, 46, 'leaf'], [0.42, 1, 108, 0.4, 56, 'leaf'], [0.55, -1, 86, 0.8, 46, 'leaf'], [0.7, 1, 102, 0.7, 54, 'leaf'], [0.84, 1, 88, -0.9, 28, 'bud']
-  ] },
-  // In the upper bowl.
-  { points: [[398, 300], [388, 246], [376, 186], [362, 130], [330, 92]], breadth: 10, start: 0.9, time: 1.7, sprouts: [
-    [0.12, -1, 236, 5.6, 14, 'tendril'], [0.2, 1, 86, 2.6, 19], [0.42, 1, 112, 2.6, 24], [0.5, -1, 116, 2.6, 25], [0.68, 1, 74, 1.8, 18], [0.8, -1, 62, 1.9, 17], [0.97, 1, 46, 1.6, 14]
-  ] },
-  // On the right, from the lower corner.
-  { points: [[500, 660], [586, 664], [622, 602], [628, 522], [616, 444], [588, 374], [552, 312], [512, 276]], breadth: 10, start: 2.2, time: 2.1, sprouts: [
-    [0.08, -1, 104, 4.4, 13, 'tendril'], [0.12, 1, 58, 1.4, 16], [0.3, 1, 42, 1.4, 13], [0.48, 1, 50, 1.2, 15], [0.6, 1, 62, 1.7, 17], [0.72, 1, 122, 1.3, 26], [0.8, -1, 44, 1.4, 14], [0.9, 1, 66, 1.5, 18], [0.97, -1, 62, 1.9, 17]
-  ] },
-  // In the upper corner, from the serif.
-  { points: [[526, 176], [562, 200], [606, 182], [626, 132], [614, 70]], breadth: 8, start: 0.6, time: 1.6, rose: 58, alive: [0.2, 0.6], sprouts: [[0.3, 1, 74, -0.5, 40, 'leaf'], [0.58, 1, 64, 0.5, 36, 'leaf'], [0.44, -1, 52, 2.2, 15]] }
-]
+import { SHEET, type Initial, type Point, type Sprout, type Stem } from './initials'
 
 /** Seconds from the first touch of the brush to the last petal. */
 const PAINT = 2.6, UNFURL = 1.15, OPEN = 1.5
-export const GROWN = Math.max(...PLANT.map(p => p.start + p.time + (p.rose ? OPEN : UNFURL * 0.9)))
 
 const GILT = [232, 216, 170], GREEN = [122, 146, 78]
 const LEAF = { light: '#738e4a', dark: '#44602f', rib: '#b3c084' }
@@ -65,23 +12,30 @@ const PAINTS = { petal: '#efe7d3', fold: '#cfc1a2', heart: '#e2a42c', deep: '#8a
 /** Points of a curve, evenly spread, and the direction it has at each. */
 interface Way { x: number[]; y: number[]; heading: number[] }
 
-const ways = PLANT.map(({ points }) => way(points, 48))
-/** Where the first rose is. */
-export const ROSE = { x: 22, y: 62 }
-const spine = way(SPINE, 150)
-const brush = way(BRUSH.map(([x, y]) => [x, y] as const), 90)
-
 /** Something that can let go of the plant: a leaf, by its place among the sprouts of a stem, or the rose at its end. */
 interface Piece { stem: number; sprout?: number }
-const PIECES: Piece[] = PLANT.flatMap((stem, k) => [...(stem.sprouts ?? []).flatMap((s, j) => (s[5] === 'leaf' ? [{ stem: k, sprout: j }] : [])), ...(stem.rose ? [{ stem: k }] : [])])
 const nameOf = ({ stem, sprout }: Piece) => `${stem}.${sprout ?? 'rose'}`
 /** Seconds that a place stays bare, and that the new leaf or rose takes to grow, slower than the first one. */
 const BARE = 1.6, REGROW = 3.4
 
-/** Seconds in which the button comes apart, and where its four sprigs go. */
-const MORPH = 1.7, GROWS = [[30, 200], [610, 80], [50, 520], [320, 590]] as const
+/** Seconds in which the button comes apart. */
+const MORPH = 1.7
 
+/**
+ * The great letter that opens the text, as the illuminators drew them: a Roman one in gold relief, and a plant that
+ * grows out of it. It is born as a scroll of gilded leaves, and comes to life as it leaves the letter: there it is a
+ * wild rose, like the one over the water in the painting.
+ */
 export class Capital {
+  /** Seconds from the first touch of the brush to the last petal. */
+  readonly grown: number
+  /** Where the first rose is. */
+  readonly rose: { x: number; y: number }
+  private ways: Way[]
+  private pieces: Piece[]
+  private spine: Way
+  /** Points of the way of the brush, and half of what it covers at each. */
+  private brush: { x: number[]; y: number[]; reach: number[] }
   /** When each piece that fell comes out again. */
   private again = new Map<string, number>()
   private last: string[] = []
@@ -94,8 +48,29 @@ export class Capital {
   /** The button that it comes from, on the same sheet. */
   home = { x: 22, y: 62, half: 150 }
 
+  constructor(private initial: Initial) {
+    const { plant, brush, spine } = initial, [x, y] = plant[0].points[plant[0].points.length - 1]
+    this.rose = { x, y }
+    this.grown = Math.max(...plant.map(p => p.start + p.time + (p.rose ? OPEN : UNFURL * 0.9)))
+    this.ways = plant.map(({ points }) => way(points, 48))
+    this.pieces = plant.flatMap((stem, k) => [...(stem.sprouts ?? []).flatMap((s, j) => (s[5] === 'leaf' ? [{ stem: k, sprout: j }] : [])), ...(stem.rose ? [{ stem: k }] : [])])
+    const all = spine.map(points => way(points, Math.round(150 / spine.length)))
+    this.spine = { x: all.flatMap(w => w.x), y: all.flatMap(w => w.y), heading: all.flatMap(w => w.heading) }
+    this.brush = { x: [], y: [], reach: [] }
+    for (const stroke of brush) {
+      const count = Math.round(90 / brush.length), { x, y } = way(stroke.map(([x, y]) => [x, y] as const), count)
+      this.brush.x.push(...x)
+      this.brush.y.push(...y)
+      for (let i = 0; i <= count; i++) {
+        const k = (i / count) * (stroke.length - 1), a = Math.min(stroke.length - 2, Math.floor(k))
+        this.brush.reach.push(stroke[a][2] + (stroke[a + 1][2] - stroke[a][2]) * (k - a))
+      }
+    }
+  }
+
   /** Draws it as it is some seconds after the brush first touched the paper. With `flat` everything goes in one colour, `more` broader. */
   draw(c: CanvasRenderingContext2D, time: number, warm = 0, flat?: string, more = 0) {
+    const { ways, initial: { plant, outline: edge } } = this
     c.save()
     c.globalAlpha = smooth(-0.9, 0, time)
     c.lineCap = c.lineJoin = 'round'
@@ -103,13 +78,13 @@ export class Capital {
       const again = this.again.get(`${k}.${j}`)
       return again === undefined ? first : (this.now - again) / REGROW
     }
-    PLANT.forEach((stem, k) => grow(c, stem, ways[k], time, (j, first) => age(k, j, first), flat, more))
+    plant.forEach((stem, k) => grow(c, stem, ways[k], time, (j, first) => age(k, j, first), flat, more))
     if (flat) {
       // The shadow comes up under the letter while it is being painted.
       c.globalAlpha *= smooth(0.1, 1, time / PAINT)
       c.fillStyle = c.strokeStyle = flat
       c.lineWidth = more
-      outline(c)
+      outline(c, edge)
       c.fill()
       c.stroke()
     } else if (time > 0) {
@@ -119,7 +94,7 @@ export class Capital {
       c.restore()
     }
     this.button(c, time, warm, flat, more)
-    PLANT.forEach((stem, k) => {
+    plant.forEach((stem, k) => {
       const { x, y, heading } = ways[k], last = x.length - 1
       if (stem.rose && (k || this.again.has('0.rose'))) rose(c, x[last], y[last], heading[last], stem.rose, age(k, 'rose', (time - stem.start - stem.time * 0.85) / OPEN), flat, more)
     })
@@ -128,12 +103,12 @@ export class Capital {
 
   /** The button, and its flower as it goes to its place and turns into the first rose. */
   private button(c: CanvasRenderingContext2D, time: number, warm: number, flat: string | undefined, more: number) {
-    const { x, y, heading } = ways[0], last = x.length - 1, size = PLANT[0].rose!, fifth = Math.PI * 0.4
+    const { x, y, heading } = this.ways[0], last = x.length - 1, size = this.initial.plant[0].rose!, fifth = Math.PI * 0.4
     const { home } = this, go = smooth(0, MORPH, time), end = heading[last] + 0.35
     // The petal that points up goes to the nearest one of the rose, and a whole turn of the flower more.
     const up = -Math.PI / 2, begin = up + Math.round((end - up) / fifth) * fifth - 2 * fifth, angle = begin + (end - begin) * go
     const half = home.half * (1 + 0.07 * warm), pose = { x: home.x + (x[last] - home.x) * go, y: home.y + (y[last] - home.y) * go, half, angle: angle - up + warm * 0.25 * (1 - go), flower: half * FLOWER + (size - half * FLOWER) * go }
-    if (go < 1) drawEmblem(c, { ...home, half }, pose, Math.max(0, time) / MORPH, 1 - smooth(0.7, 0.95, go), GROWS, flat)
+    if (go < 1) drawEmblem(c, { ...home, half }, pose, Math.max(0, time) / MORPH, 1 - smooth(0.7, 0.95, go), this.initial.sprigs, flat)
     if (go === 0 || this.again.has('0.rose')) return
     c.save()
     c.globalAlpha *= smooth(0.3, 0.75, go)
@@ -149,14 +124,14 @@ export class Capital {
   /** Whether anything is growing. */
   stirs(time: number) {
     for (const [name, from] of this.again) if (this.now > from + REGROW + 0.1) this.again.delete(name)
-    return time < GROWN || this.again.size > 0
+    return time < this.grown || this.again.size > 0
   }
 
   /** Lets go of a leaf or a rose, and draws it by itself. It returns where its middle was and the side of the picture, on the sheet of the capital. */
   shed(chance: number, picture: HTMLCanvasElement) {
-    const roses = chance < 0.35, all = PIECES.filter(p => (p.sprout === undefined) === roses && !this.last.includes(nameOf(p)) && !this.again.has(nameOf(p)))
+    const roses = chance < 0.35, all = this.pieces.filter(p => (p.sprout === undefined) === roses && !this.last.includes(nameOf(p)) && !this.again.has(nameOf(p)))
     if (!all.length) return
-    const piece = all[Math.floor(((chance * 97) % 1) * all.length)], stem = PLANT[piece.stem], way = ways[piece.stem], end = way.x.length - 1
+    const piece = all[Math.floor(((chance * 97) % 1) * all.length)], stem = this.initial.plant[piece.stem], way = this.ways[piece.stem], end = way.x.length - 1
     let x = way.x[end], y = way.y[end], side = (stem.rose ?? 0) * 2.3, draw = (c: CanvasRenderingContext2D) => rose(c, x, y, way.heading[end], stem.rose!, 1, undefined, 0)
     if (piece.sprout !== undefined) {
       const sprout = stem.sprouts![piece.sprout], at = shoot(sprout, way, 1)
@@ -179,7 +154,7 @@ export class Capital {
 
   /** The gold is laid along the letter, so that it seems to be painted and not uncovered. */
   private letter(c: CanvasRenderingContext2D, done: number) {
-    const at = c.getTransform(), look = [c.canvas.width, c.canvas.height, at.a, at.e, at.f].join(), { gold, sheet } = this
+    const at = c.getTransform(), look = [c.canvas.width, c.canvas.height, at.a, at.e, at.f].join(), { gold, sheet, brush } = this
     if (look !== this.made) {
       this.made = look
       for (const canvas of [gold, sheet]) {
@@ -188,7 +163,7 @@ export class Capital {
       }
       const g = gold.getContext('2d')!
       g.setTransform(at)
-      gild(g)
+      gild(g, this.initial.outline, this.spine)
     }
     c.save()
     if (done < 1) {
@@ -197,10 +172,7 @@ export class Capital {
       s.globalCompositeOperation = 'source-over'
       s.clearRect(0, 0, sheet.width, sheet.height)
       s.setTransform(at)
-      for (let i = 0; i <= to; i++) {
-        const k = (i / last) * (BRUSH.length - 1), a = Math.min(BRUSH.length - 2, Math.floor(k))
-        dot(s, brush.x[i], brush.y[i], (BRUSH[a][2] + (BRUSH[a + 1][2] - BRUSH[a][2]) * (k - a)) * Math.min(1, 0.35 + (to - i) / 5))
-      }
+      for (let i = 0; i <= to; i++) dot(s, brush.x[i], brush.y[i], brush.reach[i] * Math.min(1, 0.35 + (to - i) / 5))
       s.globalCompositeOperation = 'source-in'
       s.resetTransform()
       s.drawImage(gold, 0, 0)
@@ -212,23 +184,23 @@ export class Capital {
 }
 
 /** Gold in relief: two slopes that meet in a ridge along the middle, lit from above on the left, and laid with visible touches. */
-function gild(c: CanvasRenderingContext2D) {
+function gild(c: CanvasRenderingContext2D, edge: readonly Point[], spine: Way) {
   const r = random(41), last = spine.x.length - 1
   c.save()
   c.lineCap = c.lineJoin = 'round'
-  outline(c)
+  outline(c, edge)
   c.clip()
   const base = c.createLinearGradient(110, 0, 520, 710)
   ;[[0, '#d9b257'], [0.5, '#c4963b'], [1, '#a87626']].forEach(([at, colour]) => base.addColorStop(at as number, colour as string))
   c.fillStyle = base
-  c.fillRect(-20, -20, CAPITAL.width + 40, CAPITAL.height + 40)
+  c.fillRect(-20, -20, SHEET.width + 40, SHEET.height + 40)
   // The two slopes: the edges that look to the light, and the ones that turn away from it.
   for (const [colour, shift, broad] of [['#6d4713aa', -9, 30], ['#8a5c1c88', -5, 14], ['#f3d98799', 9, 22], ['#fff0b8bb', 4, 7]] as const) {
     c.save()
     c.translate(shift, shift)
     c.strokeStyle = colour
     c.lineWidth = broad
-    outline(c)
+    outline(c, edge)
     c.stroke()
     c.restore()
   }
@@ -247,15 +219,15 @@ function gild(c: CanvasRenderingContext2D) {
   c.globalAlpha = 0.75
   c.strokeStyle = '#ffe9a6'
   c.lineWidth = 3
-  outline(c)
+  outline(c, edge)
   c.stroke()
   c.restore()
 }
 
-function outline(c: CanvasRenderingContext2D) {
+function outline(c: CanvasRenderingContext2D, edge: readonly Point[]) {
   c.beginPath()
-  c.moveTo(LETTER[0][0], LETTER[0][1])
-  spans(LETTER, (_a, b, m, n, d) => c.bezierCurveTo(b[0] + m[0] / 3, b[1] + m[1] / 3, d[0] - n[0] / 3, d[1] - n[1] / 3, d[0], d[1]))
+  c.moveTo(edge[0][0], edge[0][1])
+  spans(edge, (_a, b, m, n, d) => c.bezierCurveTo(b[0] + m[0] / 3, b[1] + m[1] / 3, d[0] - n[0] / 3, d[1] - n[1] / 3, d[0], d[1]))
   c.closePath()
 }
 

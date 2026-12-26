@@ -1,17 +1,32 @@
 import { random, smooth } from '../random'
-import { CAPITAL, Capital, GROWN, ROSE } from './capital'
+import { Capital } from './capital'
 import { write, type Row, type Stroke } from './hand'
+import { H, S, SHEET, type Initial } from './initials'
 
-/** The queen tells of the death of Ophelia: Hamlet, act IV, scene VII. The S that opens it is the great capital. */
-const LINES = [
-  'us vestidos se extendieron',
-  'y, semejante a una sirena,',
-  'la mantuvieron a flote durante un tiempo,',
-  'mientras cantaba fragmentos de antiguos himnos,',
-  'como si fuera incapaz de comprender su propia desgracia.'
-]
-/** Each one gives other forms to the letters of its line: these are easy to read. */
-const SEEDS = [7, 20, 33, 46, 62]
+/** The queen tells of the death of Ophelia: Hamlet, act IV, scene VII. The first letter is the great capital. Each seed gives other forms to the letters of its line: these are easy to read. */
+interface Speech { initial: Initial; lines: readonly string[]; seeds: readonly number[] }
+const SPEECHES = {
+  en: {
+    initial: H, seeds: [9, 31, 36, 52],
+    lines: [
+      'er clothes spread wide,',
+      'And mermaid-like awhile they bore her up,',
+      'Which time she chanted snatches of old lauds,',
+      'As one incapable of her own distress…'
+    ]
+  },
+  es: {
+    initial: S, seeds: [7, 20, 33, 46, 62],
+    lines: [
+      'us vestidos se extendieron',
+      'y, semejante a una sirena,',
+      'la mantuvieron a flote durante un tiempo,',
+      'mientras cantaba fragmentos de antiguos himnos,',
+      'como si fuera incapaz de comprender su propia desgracia.'
+    ]
+  }
+} satisfies Record<string, Speech>
+export type Language = keyof typeof SPEECHES
 /** Rows that stand beside the capital. */
 const BESIDE = 2
 
@@ -55,7 +70,8 @@ export class Writing {
   /** The stroke that is being made. */
   private wet = document.createElement('canvas')
   private picture = document.createElement('canvas')
-  private capital = new Capital()
+  private speech: Speech
+  private capital: Capital
   private rows?: Row[]
   private moves: Move[] = []
   /** The same ones, line by line. */
@@ -87,7 +103,9 @@ export class Writing {
   private places = { emblem: [0, 0, 0, 0], capital: [0, 0, 0, 0] }
 
   /** `fall` takes what lets go of the capital: its picture, and the middle and the side of it on the stage. */
-  constructor(private stage: HTMLElement, private fall?: (picture: HTMLCanvasElement, leaf: boolean, x: number, y: number, side: number) => void) {
+  constructor(private stage: HTMLElement, language: Language, private fall?: (picture: HTMLCanvasElement, leaf: boolean, x: number, y: number, side: number) => void) {
+    this.speech = SPEECHES[language]
+    this.capital = new Capital(this.speech.initial)
     this.picture.width = this.picture.height = 256
     for (const canvas of this.sheets) {
       canvas.className = 'writing'
@@ -96,8 +114,8 @@ export class Writing {
     this.initial.classList.add('initial')
     this.paper.classList.add('ink')
     this.paper.setAttribute('role', 'img')
-    this.paper.setAttribute('aria-label', `S${LINES.join(' ')}`)
-    this.paper.lang = 'es'
+    this.paper.setAttribute('aria-label', `${this.speech.initial.letter}${this.speech.lines.join(' ')}`)
+    this.paper.lang = language
     this.button.type = 'button'
     this.button.id = 'unfold'
     this.button.onclick = () => (this.state === 'folded' ? this.open() : this.fold())
@@ -182,14 +200,14 @@ export class Writing {
       const left = 1 - Math.min(1, Math.max(0, this.away - this.undoing + OVERLAP) / GATHER)
       // By now what fell has grown again.
       if (left < 1) this.capital.clear()
-      this.time = GROWN * left ** 1.7
+      this.time = this.capital.grown * left ** 1.7
       if (left === 0) {
         this.state = 'folded'
         this.warm = this.move = 0
         this.settled = false
       }
     }
-    if (this.state === 'open' && this.time > GROWN && this.stayed < HOLD - LAST && (this.wait -= delta * script.falls) < 0) {
+    if (this.state === 'open' && this.time > this.capital.grown && this.stayed < HOLD - LAST && (this.wait -= delta * script.falls) < 0) {
       this.wait = this.chance.range(...NEXT)
       this.shed(this.chance.next())
     }
@@ -231,7 +249,7 @@ export class Writing {
         c.resetTransform()
         c.clearRect(0, 0, canvas.width, canvas.height)
         c.restore()
-        if (canvas === this.under) this.capital.draw(c, this.time, this.warm, DARK, (REACH * CAPITAL.height) / TALL)
+        if (canvas === this.under) this.capital.draw(c, this.time, this.warm, DARK, (REACH * SHEET.height) / TALL)
         else this.capital.draw(c, this.time, this.warm)
       }
     }
@@ -308,12 +326,12 @@ export class Writing {
 
   /** Chooses the size for the screen, and plans every movement of the pen. */
   private lay(w: number, h: number) {
-    const rows = (this.rows ??= LINES.map((line, i) => write(line, SEEDS[i], i === LINES.length - 1)))
-    const upright = w < h, longest = Math.max(...rows.map(row => row.width))
+    const { lines, seeds } = this.speech, rows = (this.rows ??= lines.map((line, i) => write(line, seeds[i], i === lines.length - 1)))
+    const upright = w < h, longest = Math.max(...rows.map((row, i) => row.width + (i < BESIDE ? (SHEET.width / SHEET.height) * TALL + GAP : 0)))
     // On a wide screen it takes the dark bank on the left, clear of the face of Ophelia and of the flowers on the right.
     const unit = Math.min((w * (upright ? 0.84 : 0.43)) / longest, h * 0.0245) * 0.95 * script.size
     const left = upright ? w * 0.075 : Math.max(w * 0.04, 3 * unit), top = h * (upright ? 0.035 : 0.05)
-    const scale = (TALL * unit) / CAPITAL.height, beside = CAPITAL.width * scale + GAP * unit
+    const scale = (TALL * unit) / SHEET.height, beside = SHEET.width * scale + GAP * unit
     // The capital stands on the line of the last of its rows.
     const first = top + TALL * unit - (BESIDE - 1) * LEADING * unit
     this.unit = unit
@@ -340,16 +358,16 @@ export class Writing {
       }
     })
     // The button stands where its flower is going to be.
-    const half = Math.max(LEAST, BUTTON * unit) / 2, bx = Math.max(left + ROSE.x * scale, half + 0.6 * unit), by = Math.max(top + ROSE.y * scale, half + 0.6 * unit)
+    const half = Math.max(LEAST, BUTTON * unit) / 2, bx = Math.max(left + this.capital.rose.x * scale, half + 0.6 * unit), by = Math.max(top + this.capital.rose.y * scale, half + 0.6 * unit)
     this.capital.home = { x: (bx - left) / scale, y: (by - top) / scale, half: half / scale }
     const reach = Math.max(half, FINGER / 2)
-    this.places = { emblem: [bx - reach, by - reach, 2 * reach, 2 * reach], capital: [left, top, CAPITAL.width * scale, CAPITAL.height * scale] }
+    this.places = { emblem: [bx - reach, by - reach, 2 * reach, 2 * reach], capital: [left, top, SHEET.width * scale, SHEET.height * scale] }
     this.area = [left, top, Math.max(...this.moves.map(m => m.box[2])), Math.max(...this.moves.map(m => m.box[3]))]
     // Twice as fine as the screen, so that the edges of the ink are soft.
-    const fine = devicePixelRatio < 2 ? Math.min(3, 2 * devicePixelRatio) : Math.min(3, devicePixelRatio), tall = Math.ceil(Math.min(h, first + (LINES.length - 1) * LEADING * unit + 3 * unit))
+    const fine = devicePixelRatio < 2 ? Math.min(3, 2 * devicePixelRatio) : Math.min(3, devicePixelRatio), tall = Math.ceil(Math.min(h, first + (lines.length - 1) * LEADING * unit + 3 * unit))
     this.shade.style.filter = this.under.style.filter = `blur(${(BLUR * unit).toFixed(1)}px)`
     // The leaves go out of the square of the capital on every side.
-    const spare = 0.55 * CAPITAL.width * scale, side = Math.ceil(CAPITAL.width * scale + 2 * spare), high = Math.ceil(CAPITAL.height * scale + 2 * spare)
+    const spare = 0.55 * SHEET.width * scale, side = Math.ceil(SHEET.width * scale + 2 * spare), high = Math.ceil(SHEET.height * scale + 2 * spare)
     for (const [canvas, k] of [[this.paper, fine], [this.wet, fine], [this.shade, SMALL]] as const) size(canvas, 0, 0, w, tall, k)
     for (const [canvas, k] of [[this.initial, fine], [this.under, SMALL]] as const) {
       const c = size(canvas, left - spare, top - spare, side, high, k)

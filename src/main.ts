@@ -86,7 +86,8 @@ async function start() {
   document.documentElement.dataset.backend = backend
 
   let eye = rig.camera
-  const writing = new Writing(stage, (picture, leaf, x, y, size) => {
+  // In English, as Shakespeare wrote it, unless the address asks for `lang=es`.
+  const writing = new Writing(stage, query.get('lang')?.toLowerCase().startsWith('es') ? 'es' : 'en', (picture, leaf, x, y, size) => {
     const { clientWidth: w, clientHeight: h } = stage
     fallen.drop(picture, leaf, (2 * x) / w - 1, 1 - (2 * y) / h, size / h, eye)
   })

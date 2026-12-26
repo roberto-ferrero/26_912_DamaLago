@@ -1,6 +1,6 @@
 import { smooth } from '../random'
-import { Current, wipe } from './current'
 import { write, type Row, type Stroke } from './hand'
+import { BREADTH, Thread, type Trail } from './thread'
 
 /** The queen tells of the death of Ophelia: Hamlet, act IV, scene VII. */
 const LINES = [
@@ -12,10 +12,14 @@ const LINES = [
 ]
 
 /** Edited live from the control panel. `height` goes from the head of Ophelia, at 0, to the upper edge, at 1. */
-export const script = { on: true, speed: 1, size: 1, height: 0.62, ink: '#080604', glow: 0.85 }
+export const script = { on: true, speed: 1, size: 1, height: 0.62, ink: '#080604', glow: 0.85, pull: 1, sway: 1 }
 
-/** In seconds: before the first line, a line at rest once written, and the start that the water has over the next one. */
-const BEFORE = 2.2, REST = 1.9, AHEAD = 3.2
+/** In seconds: before the first line, a line at rest once written, and from the moment its thread lets go of the paper to the next one. */
+const BEFORE = 2.2, REST = 1.9, AFTER = 0.5
+/** Thread pulled per second, in heights of an x, and the time that the pull takes to gather strength. */
+const PULL = 48, TIGHTEN = 1.9
+/** A copy of the sheet is kept every so many strokes, to undo the writing without writing it all again. */
+const COPY = 6
 /** Speed of the pen, in heights of an x per second, and what it takes to lift it and carry it elsewhere. */
 const PEN = 27, LIFT = 0.035, CARRY = 0.018, LONGEST_CARRY = 0.22
 /** Top of her head: below the middle of the screen, in widths of the painting. */
@@ -31,15 +35,14 @@ const LEADING = 3.9
 /** The glow behind the ink is drawn this much smaller, as a line a little broader than the stroke, and then blurred: both in the same heights. */
 const SMALL = 1 / 5, REACH = 0.3, BLUR = 0.23, LIGHT = '#fffaf0'
 
-interface Move { stroke: Stroke; x: number; y: number; start: number; times: number[]; ink: number }
+interface Move { stroke: Stroke; x: number; y: number; start: number; times: number[]; ink: number; /** Its first point in the trail. */ from: number }
 
-/** Lines written with a quill over the scene, one after another. The river carries each away, and leaves room for the next. */
+/** Lines written with a quill over the scene, one after another. Each is undone by pulling, from its last point, the thread that the pen left. */
 export class Writing {
   private paper = document.createElement('canvas')
   private glow = document.createElement('canvas')
   private halo = document.createElement('canvas')
   private water = document.createElement('canvas')
-  private current = new Current(this.water, this.halo, LIGHT, REACH)
   private moves: Move[] = []
   private line = 0
   private time = -BEFORE
@@ -51,8 +54,13 @@ export class Writing {
   private point = 0
   private look = ''
   private pool = ''
-  /** The line has been given to the river. */
-  private gone = false
+  /** The sheet and its glow as they were before the strokes 0, COPY, 2 COPY... */
+  private copies: HTMLCanvasElement[][] = []
+  private thread?: Thread
+  /** Thread pulled so far, in pixels; for how long; and the time since it all came off the paper. */
+  private pulled = 0
+  private pulling = 0
+  private freed = -1
   private done = false
 
   constructor(private stage: HTMLElement) {
@@ -69,9 +77,12 @@ export class Writing {
     script.on = true
     this.line = line
     this.time = -0.4
-    this.gone = this.done = false
+    this.done = false
     this.look = ''
-    this.current.clear()
+    this.freed = -1
+    this.letGo()
+    wipe(this.water)
+    wipe(this.halo)
   }
 
   step(delta: number) {
@@ -79,19 +90,43 @@ export class Writing {
     this.paper.hidden = this.glow.hidden = this.water.hidden = this.halo.hidden = !shown
     if (!shown) return
     this.time += delta * (this.time > 0 && this.time < this.length ? script.speed : 1)
-    const last = this.line === LINES.length - 1
-    if (this.gone && !last && this.time > this.length + REST + AHEAD) {
+    this.draw()
+    if (this.undoing) this.thread ??= new Thread(this.trail(), this.unit, this.stage.clientWidth + this.unit)
+    if (this.thread) this.pull(this.thread, delta)
+    if (this.freed < 0) return
+    this.freed += delta
+    if (this.line === LINES.length - 1) this.done = !this.thread
+    else if (this.freed > AFTER) {
       this.line++
       this.time = 0
-      this.gone = false
+      this.freed = -1
       this.look = ''
     }
-    if (this.gone && last && !this.current.running) {
-      this.done = true
-      return
+  }
+
+  /** The line is whole, or it still holds to the paper by some of its thread. */
+  private get undoing() { return this.time > this.length + REST && this.freed < 0 }
+
+  private pull(thread: Thread, delta: number) {
+    this.pulling += delta
+    this.pulled += delta * PULL * this.unit * script.pull * (0.04 + 0.96 * smooth(0, TIGHTEN, this.pulling))
+    if (this.undoing && this.pulled < thread.length) this.undo(thread.held(this.pulled))
+    else if (this.undoing) {
+      this.freed = 0
+      for (const canvas of [this.paper, this.glow]) wipe(canvas)
     }
-    this.draw()
-    this.current.step(delta, this.stage.clientWidth)
+    const seen = thread.pull(this.pulled, this.pulling, script.sway)
+    wipe(this.water)
+    wipe(this.halo)
+    if (seen) {
+      thread.draw(this.water.getContext('2d')!, script.ink, 0, 1.4)
+      thread.draw(this.halo.getContext('2d')!, LIGHT, REACH * this.unit, 5)
+    } else this.letGo()
+  }
+
+  private letGo() {
+    this.thread = undefined
+    this.pulled = this.pulling = 0
   }
 
   /** For checking: a line as it is some seconds after it was begun. */
@@ -110,13 +145,11 @@ export class Writing {
       this.look = look
       this.lay(w, h)
     }
-    const loose = this.time - this.length - REST
-    if (loose > 0 && !this.gone) this.release()
     this.glow.style.opacity = this.halo.style.opacity = String(script.glow)
-    if (this.gone) return
     while (this.move < this.moves.length) {
       const m = this.moves[this.move]
       if (this.time < m.start) return
+      if (this.point === 0 && this.move % COPY === 0) this.copy(this.move / COPY)
       let to = this.point
       while (to < m.times.length - 1 && m.start + m.times[to + 1] <= this.time) to++
       if (to > this.point) this.trace(m, this.point, to)
@@ -127,18 +160,58 @@ export class Writing {
     }
   }
 
-  /** Lifts the line from the paper, stroke by stroke, and gives it to the river. */
-  private release() {
-    this.gone = true
-    const { unit, moves } = this
-    // The water works in the pixels of the screen, and the pen in those of its sheet.
+  /** Keeps the sheet as it is before a stroke. */
+  private copy(index: number) {
+    const kept = (this.copies[index] ??= [document.createElement('canvas'), document.createElement('canvas')])
+    ;[this.paper, this.glow].forEach((from, i) => {
+      kept[i].width = from.width
+      kept[i].height = from.height
+      kept[i].getContext('2d')!.drawImage(from, 0, 0)
+    })
+  }
+
+  /** Leaves on the paper only what comes before a point of the trail. */
+  private undo(at: number) {
+    let move = this.moves.length - 1
+    while (move > 0 && this.moves[move].from > at) move--
+    const first = Math.floor(move / COPY)
+    ;[this.paper, this.glow].forEach((to, i) => {
+      wipe(to)
+      const c = to.getContext('2d')!
+      c.save()
+      c.resetTransform()
+      c.drawImage(this.copies[first][i], 0, 0)
+      c.restore()
+    })
+    for (let k = first * COPY; k <= move; k++) {
+      const m = this.moves[k], end = m.stroke.x.length - 1
+      this.trace(m, 0, k < move ? end : Math.min(end, at - m.from))
+    }
+  }
+
+  /** Everything that the pen went over, on the paper and through the air. */
+  private trail(): Trail {
+    const trail: Trail = { x: [], y: [], width: [], gone: [], level: [] }, { unit } = this
+    // The thread is laid out in the pixels of the screen, and the writing in those of its sheet.
     const down = this.paper.offsetTop - this.water.offsetTop
-    const strokes = moves.map(({ stroke, x, y, ink }) => ({
-      x: stroke.x.map(v => x + v * unit), y: stroke.y.map(v => y + down - v * unit), width: stroke.width.map(v => v * BODY * unit), ink: this.tint(ink + stroke.length / 2)
-    }))
-    const ends = strokes.flatMap(s => [s.x[0], s.x[s.x.length - 1]])
-    this.current.take(strokes, unit, Math.min(...ends), Math.max(...ends))
-    for (const canvas of [this.paper, this.glow]) wipe(canvas)
+    const add = (x: number, y: number, width: number, level: number) => {
+      const last = trail.x.length - 1
+      trail.gone.push(last < 0 ? 0 : trail.gone[last] + Math.hypot(x - trail.x[last], y - trail.y[last]))
+      trail.x.push(x)
+      trail.y.push(y)
+      trail.width.push(width)
+      trail.level.push(level)
+    }
+    for (const m of this.moves) {
+      const { stroke } = m, bottom = m.y + down, level = bottom - 0.4 * unit
+      const x0 = trail.x[trail.x.length - 1], y0 = trail.y[trail.y.length - 1], x1 = m.x + stroke.x[0] * unit, y1 = bottom - stroke.y[0] * unit
+      // Through the air the thread goes fine and straight.
+      const steps = x0 === undefined ? 0 : Math.floor(Math.hypot(x1 - x0, y1 - y0) / (0.1 * unit))
+      for (let k = 1; k < steps; k++) add(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps, BREADTH * unit, level)
+      m.from = trail.x.length
+      stroke.x.forEach((x, i) => add(m.x + x * unit, bottom - stroke.y[i] * unit, stroke.width[i] * BODY * unit, level))
+    }
+    return trail
   }
 
   /** The colour of the ink once the quill has written so much since the start. */
@@ -164,6 +237,11 @@ export class Writing {
     }
     rows.push(write(row, seed + rows.length, last))
 
+    // If the screen changes while a line is being undone, the thread is made anew and goes on from the same place.
+    if (this.thread && this.undoing) {
+      this.thread = undefined
+      this.pulled *= unit / this.unit
+    }
     this.unit = unit
     this.moves = []
     this.move = this.point = 0
@@ -177,7 +255,7 @@ export class Writing {
         const sx = x + stroke.x[0] * unit, sy = y - stroke.y[0] * unit
         if (this.moves.length) clock += LIFT + Math.min(LONGEST_CARRY, (Math.hypot(sx - px, sy - py) / unit) * CARRY)
         const times = pace(stroke), last = stroke.x.length - 1
-        this.moves.push({ stroke, x, y, start: clock, times, ink: spent })
+        this.moves.push({ stroke, x, y, start: clock, times, ink: spent, from: 0 })
         clock += times[last]
         spent += stroke.length
         px = x + stroke.x[last] * unit
@@ -198,11 +276,10 @@ export class Writing {
       c.setTransform(canvas.width / w, 0, 0, canvas.height / tall, 0, 0)
       c.lineCap = 'round'
     }
-    // The water spreads wider than the line. Resizing it would also lose what it still carries from the last one.
+    // The water spreads wider than the line. Resizing it only when it must leaves alone the tail of the last thread.
     const from = w < h ? 0 : Math.max(0, Math.round(line - 9 * unit)), deep = Math.min(h - from, w < h ? h : Math.ceil(21 * unit)), size = [w, h, scale, deep, from].join()
     if (size !== this.pool) {
       this.pool = size
-      this.current.clear()
       for (const [canvas, k] of [[this.water, scale], [this.halo, SMALL]] as const) {
         canvas.width = Math.ceil(w * k)
         canvas.height = Math.ceil(deep * k)
@@ -251,3 +328,12 @@ function pace({ x, y, length }: Stroke) {
 /** Iron-gall ink turns brown where it is thin. */
 const THINNED = [104, 78, 52]
 const mixed = (hex: string, k: number) => `rgb(${[1, 3, 5].map((at, i) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - k) + THINNED[i] * k)).join()})`
+
+/** Clears a canvas, whatever the scale it is drawn at. */
+function wipe(canvas: HTMLCanvasElement) {
+  const c = canvas.getContext('2d')!
+  c.save()
+  c.resetTransform()
+  c.clearRect(0, 0, canvas.width, canvas.height)
+  c.restore()
+}

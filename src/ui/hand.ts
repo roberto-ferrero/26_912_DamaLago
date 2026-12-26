@@ -270,7 +270,17 @@ export function write(text: string, seed: number, closes = false): Row {
       if (pen.length > 1) strokes.push(draw(pen, weight))
       pen = []
     }
+    const dot = () => {
+      for (const path of late.splice(0)) strokes.push(draw(path))
+    }
     for (let i = 0; i < word.length; i++) {
+      // The row must end with the pen at its far end, so its last word is dotted before the last letter or the stop.
+      if (late.length && w === words.length - 1 && i === word.length - 1) {
+        const from = pen[pen.length - 1]
+        lift()
+        dot()
+        if (open) pen = [from]
+      }
       const letter = choose(word, i, w)
       if (w) x += letter.clear ?? 0
       // Nor is a form ever made twice alike: its proportions, its lean, its limbs and every bend change a little.
@@ -295,7 +305,7 @@ export function write(text: string, seed: number, closes = false): Row {
       x += letter.width * wide * size * 1.05
     }
     lift()
-    for (const dot of late) strokes.push(draw(dot))
+    dot()
     if (closes && w === words.length - 1) strokes.push(draw(CLOSING.map(([px, py]) => [x + px + py * SLANT, py] as Point), 1.35))
     x += SPACE + r.spread(0.1)
   })

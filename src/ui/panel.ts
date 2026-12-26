@@ -73,6 +73,8 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   lines.add(script, 'on').name('Lines of Hamlet').listen()
   lines.add({ again: refresh.write }, 'again').name('Write them again')
   lines.add(script, 'speed', 0.25, 3, 0.05).name('Speed of the pen')
+  lines.add(script, 'pull', 0.25, 3, 0.05).name('Speed of the pull')
+  lines.add(script, 'sway', 0, 3, 0.05).name('Sway of the thread')
   lines.add(script, 'size', 0.5, 2, 0.01).name('Size')
   lines.add(script, 'height', -1, 0.9, 0.01).name('Height over Ophelia')
   lines.addColor(script, 'ink').name('Ink')

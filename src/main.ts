@@ -57,7 +57,7 @@ async function start() {
 
   const refreshCompare = createCompare(stage)
   /** Kinds of screen and ways of the camera that nobody took a census of show things that were left out. */
-  const uncounted = () => view.yaw > 10 || view.up > 6 || view.down > 3 || rig.camera.aspect > 2.8 || rig.camera.aspect < 1.4
+  const uncounted = () => view.yaw > 15 || view.up > 12 || view.down > 8 || rig.camera.aspect > 2.8 || rig.camera.aspect < 1.4
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = stage
     renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(quality.pixels / (w * h))))

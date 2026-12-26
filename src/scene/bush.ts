@@ -78,7 +78,7 @@ class Wood {
 }
 
 /** Flat colours of the petals would turn leaves into shards of flowers. */
-function leafColour(x: number, y: number, c: Color) {
+export function leafColour(x: number, y: number, c: Color) {
   for (let i = 0; i < 5; i++) {
     pick(x + i * 17 * (i % 2 ? 1 : -1), y + i * 9, c)
     const pale = c.r > 0.25 && c.b > c.g * 0.62, purple = c.b > c.g * 1.05

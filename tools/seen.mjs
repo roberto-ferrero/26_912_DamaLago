@@ -16,7 +16,7 @@ const site = process.argv[2] ?? 'http://localhost:5173/'
 
 /** Screens: a very wide one, and a close look at her hair. Upright ones show more above and below, and draw it all. */
 const SCREENS = [{ size: [2800, 1000] }, { size: [1200, 800], zoom: [280, 640, 720] }]
-const YAWS = [-10, -5, 0, 5, 10], PITCHES = [-3, 0, 6], TIMES = [3, 17, 31]
+const YAWS = [-15, -10, -5, 0, 5, 10, 15], PITCHES = [-8, -3, 0, 6, 12], TIMES = [3, 31]
 /** Pixels that a leaf, or a stalk or a hair, must cover in some view to be worth drawing. */
 const ENOUGH = { copy: 6, part: 2 }
 
@@ -75,7 +75,7 @@ const work = async share => {
       scene.background = null
       const wind = v => { settings.wind.value = v }, best = new Uint32Array(total), now = new Uint32Array(total)
       for (const [i, pitch] of PITCHES.entries()) for (const time of TIMES) {
-        wind(time === TIMES[2] ? 1.2 : 0.5)
+        wind(time === TIMES[1] ? 1.2 : 0.5)
         pose(time, yaw, pitch)
         renderer.setRenderTarget(target)
         renderer.setClearColor(0, 1)

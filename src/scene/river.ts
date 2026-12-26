@@ -86,7 +86,7 @@ export const smoothSphere = (detail: number) => mergeVertices(new IcosahedronGeo
 function bed() {
   const group = new Group()
   const r = random(21)
-  const ground = new PlaneGeometry(9, 4.6, 120, 60)
+  const ground = new PlaneGeometry(15, 4.6, 200, 60)
   ground.rotateX(-Math.PI / 2)
   ground.translate(0, 0, -0.1)
   const p = ground.getAttribute('position')

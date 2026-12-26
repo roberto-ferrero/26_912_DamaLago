@@ -1,7 +1,7 @@
 import { Color, Euler, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
 import { archTop, atDepth, onWater, pick, pixelSize, toPixel } from '../painting'
 import { curve, random, smooth } from '../random'
-import { bush } from './bush'
+import { bush, leafColour } from './bush'
 import { irises } from './irises'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { flutter, painted } from './materials'
@@ -29,13 +29,15 @@ const calm = (c: Color) => {
 function fringe() {
   const r = random(43), stones: Placement[] = [], grass: Placement[] = [], c = new Color()
   const turn = (x: number, y: number, z: number) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'))
-  for (let i = 0; i < 260; i++) {
-    const x = r.range(-3.8, 3.8), z = bankEdge(x) + r.range(-0.22, 0.05), size = 0.02 + 0.09 * r.next() ** 2.4
+  /** Both ends of the banks, which only the widest turns of the camera show, go last. */
+  const along = (i: number, middle: number) => i < middle ? r.range(-3.8, 3.8) : (i % 2 ? 1 : -1) * r.range(3.8, 6.8)
+  for (let i = 0; i < 390; i++) {
+    const x = along(i, 260), z = bankEdge(x) + r.range(-0.22, 0.05), size = 0.02 + 0.09 * r.next() ** 2.4
     c.set(r.pick(['#3a3020', '#4a3a28', '#2f3318', '#55452f'])).multiplyScalar(r.range(0.7, 1.2))
     stones.push({ position: new Vector3(x, Math.max(-0.01, bankHeight(x, z)) + size * 0.15, z), rotation: turn(r.spread(0.3), r.range(0, 6.3), r.spread(0.3)), scale: new Vector3(size * 1.3, size * 0.7, size), color: c.clone() })
   }
-  for (let i = 0; i < 9000; i++) {
-    const x = r.range(-3.8, 3.8), z = bankEdge(x) - 0.55 * r.next() ** 1.6 + 0.03, position = new Vector3(x, Math.max(-0.01, bankHeight(x, z)), z)
+  for (let i = 0; i < 14000; i++) {
+    const x = along(i, 9000), z = bankEdge(x) - 0.55 * r.next() ** 1.6 + 0.03, position = new Vector3(x, Math.max(-0.01, bankHeight(x, z)), z)
     const q = toPixel(position)
     // The fallen trunk stays clear.
     if (q.x > 330 && q.x < 1130) continue
@@ -54,7 +56,7 @@ function fringe() {
 }
 
 function ground() {
-  const g = new PlaneGeometry(9.6, 4, 220, 90)
+  const g = new PlaneGeometry(14.4, 4, 330, 90)
   g.rotateX(-Math.PI / 2)
   g.translate(0, 0, -2.55)
   const p = g.getAttribute('position'), colors: number[] = [], v = new Vector3(), c = new Color()
@@ -74,10 +76,10 @@ function ground() {
 
 /** Soft backdrop that closes the view behind the leaves. */
 function backdrop() {
-  const cols = 90, rows = 44, position: number[] = [], colors: number[] = [], index: number[] = []
+  const cols = 138, rows = 44, position: number[] = [], colors: number[] = [], index: number[] = []
   const c = new Color(), sum = new Color()
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-    const px = -1600 + (5200 * i) / cols, py = -900 + (1560 * j) / rows
+    const px = -2987 + (7974 * i) / cols, py = -900 + (1560 * j) / rows
     const v = atDepth(px, py, -4.4)
     position.push(v.x, v.y, v.z)
     sum.setRGB(0, 0, 0)
@@ -105,26 +107,35 @@ export const foliageFront = (px: number, py: number) => -1.95 + 1.05 * bump(px, 
 /** Willow leaves. The rose bush grows in its own module. */
 function leaves() {
   const r = random(11)
-  const slender: Placement[] = []
+  const slender: Placement[] = [], broad: Placement[] = []
   const c = new Color()
-  for (let i = 0; i < 50000; i++) {
-    const px = r.range(-1000, 1180), py = r.range(-760, curve(SKIRT, px))
-    if (px > 1010 && py > 110) continue
+  // The willow, and then both ends of the thicket, which only the widest turns of the camera show.
+  for (let i = 0; i < 90000; i++) {
+    const end = i < 50000 ? 0 : i % 2 ? 1 : -1
+    const px = end ? (end > 0 ? r.range(2850, 4400) : r.range(-2500, -990)) : r.range(-1000, 1180), py = r.range(-760, curve(SKIRT, px))
+    if (!end && px > 1010 && py > 110) continue
     const position = atDepth(px, py, foliageFront(px, py) - 1.5 * r.next() ** 1.7), edge = bankEdge(position.x)
+    if (end) {
+      // Here the thicket stands on the bank, wherever the river leaves it.
+      position.z = Math.min(position.z, edge - r.range(0.1, 1))
+      position.y = Math.max(position.y, bankHeight(position.x, position.z) + 0.6 * r.next())
+    }
     if (position.z < edge - 0.12 && position.y < bankHeight(position.x, position.z)) continue
     if (position.z >= edge && position.y < 0.01) continue
-    pick(px, py, c)
+    end > 0 ? leafColour(r.range(1350, 1980), py, c) : pick(px, py, c)
+    // The mirrored flowers of the painting would be lights hanging in the willow.
+    if (end < 0) { const luma = c.r * 0.3 + c.g * 0.6 + c.b * 0.1; if (luma > 0.16) c.lerp(new Color('#3b4a1c'), 0.6).multiplyScalar(Math.min(1, 0.2 / luma)) }
     if (py < archTop(px)) c.multiplyScalar(0.9)
-    slender.push({
+    ;(end > 0 ? broad : slender).push({
       position,
       rotation: new Quaternion().setFromEuler(new Euler(r.spread(0.9), r.spread(1), r.range(-2.7, 2.7), 'YXZ')),
-      scale: pixelSize(position) * r.range(20, 46) * (1 + 0.5 * smooth(-1.6, -3.2, position.z)),
+      scale: pixelSize(position) * r.range(20, 46) * (1 + 0.5 * smooth(-1.6, -3.2, position.z)) * (end > 0 ? 0.85 : end ? 1.2 : 1),
       color: c.multiplyScalar(r.range(0.8, 1.28)).clone()
     })
   }
   const material = () => painted({ position: flutter(0.014, 0.4), contrast: 0.28 }), group = new Group()
   // One leaf out of five, a little larger, is enough for the river to mirror.
-  group.add(instances(leaf(0.2, 0.4, 0.14), material(), slender, 'willow'), mirrored(instances(leaf(0.26, 0.4, 0.14), material(), slender.filter((_, i) => i % 5 === 0).map(p => ({ ...p, scale: (p.scale as number) * 1.7 }))), true))
+  group.add(instances(leaf(0.2, 0.4, 0.14), material(), slender, 'willow'), instances(leaf(0.5, 0.42, 0.16), material(), broad, 'thicket'), mirrored(instances(leaf(0.26, 0.4, 0.14), material(), [...slender, ...broad].filter((_, i) => i % 5 === 0).map(p => ({ ...p, scale: (p.scale as number) * 1.7 }))), true))
   return group
 }
 

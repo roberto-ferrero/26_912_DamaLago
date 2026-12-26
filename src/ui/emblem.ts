@@ -3,7 +3,8 @@ import { random, smooth } from '../random'
 type Point = readonly [x: number, y: number, corner?: 1]
 
 /** Drawn on a square of 2 x 2 units with the flower in the middle, y downwards. */
-const GOLD = '#dfbd74', GROUND = '#120c03'
+const GOLD = '#dfbd74'
+export const GROUND = '#120c03'
 /** Radius of the flower, of its heart and of the ring around it. */
 export const FLOWER = 0.72
 const HEART = 0.105, RING = 0.145
@@ -22,9 +23,9 @@ const CUT = shape([[115, 118, 1], [134, 140], [144, 174, 1], [126, 150], [115, 1
 const CURL = shape([[100, 236], [88, 224], [74, 238], [82, 262], [108, 264], [134, 240], [150, 194]])
 const FRAME = 0.965
 
-/** Parchment gold, with grains. */
+/** Parchment gold, with grains: a square of it takes so much `room` of the drawing. */
 let grain: HTMLCanvasElement | undefined
-function gold(c: CanvasRenderingContext2D) {
+export function gold(c: CanvasRenderingContext2D, room = 1) {
   if (!grain) {
     grain = document.createElement('canvas')
     grain.width = grain.height = 96
@@ -38,91 +39,107 @@ function gold(c: CanvasRenderingContext2D) {
     }
   }
   const pattern = c.createPattern(grain, 'repeat')!
-  pattern.setTransform(new DOMMatrix().scale(1 / 96))
+  pattern.setTransform(new DOMMatrix().scale(room / 96))
   return pattern
 }
 
-export interface Pose { x: number; y: number; half: number; angle: number; flower: number }
+/** The flower, with its five petals opening one after another. `cut` takes the slits out instead of painting them dark. */
+export function drawFlower(c: CanvasRenderingContext2D, x: number, y: number, radius: number, angle: number, open = 1, cut = false) {
+  if (open <= 0) return
+  const paint = gold(c)
+  c.save()
+  c.translate(x, y)
+  c.rotate(angle)
+  c.scale(radius / FLOWER, radius / FLOWER)
+  const dark = () => {
+    if (cut) c.globalCompositeOperation = 'destination-out'
+    c.fillStyle = GROUND
+  }
+  for (let k = 0; k < 5; k++) {
+    const g = 1 - (1 - Math.min(1, Math.max(0, open * 1.6 - k * 0.15))) ** 2.4
+    c.save()
+    c.rotate(Math.PI * 0.4 * k)
+    c.scale(g * (0.4 + 0.6 * g), g)
+    c.fillStyle = paint
+    if (g > 0) fill(c, PETAL)
+    dark()
+    if (g > 0) fill(c, SLIT)
+    c.restore()
+  }
+  const heart = Math.min(1, open * 2)
+  dark()
+  disc(c, RING * heart)
+  c.globalCompositeOperation = 'source-over'
+  c.fillStyle = paint
+  disc(c, HEART * heart)
+  c.restore()
+}
+
+export interface Pose { x: number; y: number; angle: number; radius: number }
+interface Square { x: number; y: number; half: number }
+
+/** The square of the button as it opens, until it takes the whole sheet of the capital. */
+export function opened({ x, y, half }: Square, sheet: { width: number; height: number }, apart: number) {
+  const wide = smooth(0, 0.62, apart), to = (a: number, b: number) => a + (b - a) * wide
+  return { left: to(x - half, 0), top: to(y - half, 0), right: to(x + half, sheet.width), bottom: to(y + half, sheet.height) }
+}
 
 /**
- * The button, `apart` from 0, whole, to 1, when nothing of it is left. The flower goes with `pose`, which takes it to its
- * place on the capital, and the sprigs fly to where the plant is going to grow. With `flat`, only the shadow.
+ * The button, `apart` from 0, whole, to 1, when nothing of it is left but its flower, which goes with `pose`. When its square
+ * has opened, its frame comes undone, and the sprigs melt into the scrolls.
  */
-export function drawEmblem(c: CanvasRenderingContext2D, home: { x: number; y: number; half: number }, pose: Pose, apart: number, fade: number, places: readonly (readonly [number, number])[], flat?: string) {
-  const { x, y, half } = home, alpha = c.globalAlpha, ground = 1 - smooth(0, 0.45, apart)
+export function drawEmblem(c: CanvasRenderingContext2D, home: Square, sheet: { width: number; height: number }, pose: Pose, apart: number) {
+  const { half } = home, alpha = c.globalAlpha, { left, top, right, bottom } = opened(home, sheet, apart)
   c.save()
-  if (ground > 0) {
-    c.globalAlpha = alpha * ground * (flat ? 1 : 0.9)
-    c.fillStyle = flat ?? GROUND
-    c.fillRect(x - half, y - half, 2 * half, 2 * half)
-  }
-  if (flat) return c.restore()
-  const paint = c.fillStyle = c.strokeStyle = gold(c)
-  // The frame comes undone from the far corner, and its two ends run to the one by the flower.
-  const left = 1 - smooth(0, 0.75, apart)
-  if (left > 0) {
-    c.save()
-    c.translate(x, y)
-    c.scale(half, half)
-    const round = 8 * FRAME
-    c.globalAlpha = alpha * Math.min(1, left * 4)
-    c.lineWidth = 0.026
-    c.lineJoin = 'miter'
-    if (left < 1) {
-      c.setLineDash([round * left, round])
-      c.lineDashOffset = -(round * (1 - left)) / 2
-    }
-    c.beginPath()
-    c.moveTo(FRAME, FRAME)
-    for (const [px, py] of [[-FRAME, FRAME], [-FRAME, -FRAME], [FRAME, -FRAME], [FRAME, FRAME]]) c.lineTo(px, py)
-    if (left === 1) c.closePath()
-    c.stroke()
-    c.restore()
-  }
-  ;[[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sy], k) => {
-    // One after another, along a curve, each opening as it gets near.
-    const t = smooth(0.06 * k, 0.8 + 0.06 * k, apart), away = 1 - smooth(0.6, 1, t)
-    if (away <= 0) return
-    const middle = at(160, 170), hx = x + sx * middle[0] * half, hy = y + sy * middle[1] * half, [px, py] = places[k], bow = 0.25 * Math.sin(Math.PI * t)
-    c.save()
-    c.globalAlpha = alpha * away
-    c.translate(hx + (px - hx) * t - (py - hy) * bow, hy + (py - hy) * t + (px - hx) * bow)
-    c.rotate(sx * sy * t * 1.6)
-    c.scale(sx * half * (1 + 0.5 * t), sy * half * (1 + 0.5 * t))
-    c.translate(-middle[0], -middle[1])
-    c.fillStyle = c.strokeStyle = paint
-    for (const leaf of SPRIG) fill(c, leaf)
-    c.lineWidth = 0.02
-    c.lineCap = 'round'
-    trace(c, CURL)
-    c.stroke()
-    c.beginPath()
-    c.arc(CURL[0][0], CURL[0][1], 0.016, 0, 7)
-    c.fill()
+  if (apart < 1) {
+    c.globalAlpha = alpha * 0.9 * (1 - smooth(0.05, 0.6, apart))
     c.fillStyle = GROUND
-    fill(c, CUT)
-    c.restore()
-  })
-  if (fade > 0) {
-    c.globalAlpha = alpha * fade
-    c.translate(pose.x, pose.y)
-    c.rotate(pose.angle)
-    c.scale(pose.flower / FLOWER, pose.flower / FLOWER)
-    for (let k = 0; k < 5; k++) {
-      c.fillStyle = paint
-      fill(c, PETAL)
+    c.fillRect(left, top, right - left, bottom - top)
+    // The frame comes undone from the far corner, and its two ends run to the one by the flower.
+    const rest = 1 - smooth(0.4, 1, apart), inset = (1 - FRAME) * half, round = 2 * (right - left + bottom - top - 4 * inset)
+    c.strokeStyle = gold(c, half)
+    c.globalAlpha = alpha * Math.min(1, rest * 4)
+    c.lineWidth = 0.026 * half
+    c.lineJoin = 'miter'
+    if (rest < 1) {
+      c.setLineDash([round * rest, round])
+      c.lineDashOffset = -(round * (1 - rest)) / 2
+    }
+    c.beginPath()
+    c.moveTo(right - inset, bottom - inset)
+    for (const [px, py] of [[left + inset, bottom - inset], [left + inset, top + inset], [right - inset, top + inset], [right - inset, bottom - inset]]) c.lineTo(px, py)
+    if (rest === 1) c.closePath()
+    c.stroke()
+    c.setLineDash([])
+    // The sprigs keep to their corners.
+    c.globalAlpha = alpha * (1 - smooth(0.45, 0.95, apart))
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      c.save()
+      c.translate(sx > 0 ? left + half : right - half, sy > 0 ? top + half : bottom - half)
+      c.scale(sx * half, sy * half)
+      c.fillStyle = c.strokeStyle = gold(c)
+      for (const leaf of SPRIG) fill(c, leaf)
+      c.lineWidth = 0.02
+      c.lineCap = 'round'
+      trace(c, CURL)
+      c.stroke()
+      c.translate(CURL[0][0], CURL[0][1])
+      disc(c, 0.016)
+      c.translate(-CURL[0][0], -CURL[0][1])
       c.fillStyle = GROUND
-      fill(c, SLIT)
-      c.rotate(Math.PI * 0.4)
+      fill(c, CUT)
+      c.restore()
     }
-    for (const [radius, colour] of [[RING, GROUND], [HEART, paint]] as const) {
-      c.fillStyle = colour
-      c.beginPath()
-      c.arc(0, 0, radius, 0, 7)
-      c.fill()
-    }
+    c.globalAlpha = alpha
   }
+  drawFlower(c, pose.x, pose.y, pose.radius, pose.angle)
   c.restore()
+}
+
+function disc(c: CanvasRenderingContext2D, radius: number) {
+  c.beginPath()
+  c.arc(0, 0, radius, 0, 7)
+  c.fill()
 }
 
 function fill(c: CanvasRenderingContext2D, points: readonly Point[]) {

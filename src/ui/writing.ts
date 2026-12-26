@@ -59,7 +59,7 @@ const end = ({ start, times }: Move) => start + times[times.length - 1]
 const whole = ({ to, times }: Move) => to === times.length - 1
 
 /**
- * The text over the scene. It waits folded in a button with a flower. When it is pressed, the flower becomes a rose of the great
+ * The text over the scene. It waits folded in a button with a flower. When it is pressed, its square opens into the block of the great
  * capital, whose plant grows while the lines are written with a quill. After a while all of it is undone, back to the button.
  */
 export class Writing {
@@ -249,7 +249,7 @@ export class Writing {
         c.resetTransform()
         c.clearRect(0, 0, canvas.width, canvas.height)
         c.restore()
-        if (canvas === this.under) this.capital.draw(c, this.time, this.warm, DARK, (REACH * SHEET.height) / TALL)
+        if (canvas === this.under) this.capital.ground(c, this.time, this.warm)
         else this.capital.draw(c, this.time, this.warm)
       }
     }
@@ -357,8 +357,8 @@ export class Writing {
         py = y - stroke.y[last] * unit
       }
     })
-    // The button stands where its flower is going to be.
-    const half = Math.max(LEAST, BUTTON * unit) / 2, bx = Math.max(left + this.capital.rose.x * scale, half + 0.6 * unit), by = Math.max(top + this.capital.rose.y * scale, half + 0.6 * unit)
+    // The square of the button opens from its first corner until it is the one of the capital.
+    const half = Math.max(LEAST, BUTTON * unit) / 2, bx = left + half, by = top + half
     this.capital.home = { x: (bx - left) / scale, y: (by - top) / scale, half: half / scale }
     const reach = Math.max(half, FINGER / 2)
     this.places = { emblem: [bx - reach, by - reach, 2 * reach, 2 * reach], capital: [left, top, SHEET.width * scale, SHEET.height * scale] }

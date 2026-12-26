@@ -10,8 +10,10 @@ import { touch } from './ripples'
 const MOST = 12, PICTURE = 256
 /** Where they are gone, well out of the frame, and seconds that any of them lasts. */
 const END = 3.9, LONGEST = 90
-/** Size on the river of a leaf and of a rose, against the one that they had in the capital. */
-const LEAF = 0.85, ROSE = 0.5
+/** Size on the river of a leaf and of a flower, against the one that they had in the capital. */
+const LEAF = 0.95, FLOWER = 0.8
+/** The last pass over the picture darkens it, and nothing does that to the capital: light that the gold needs, and how much more when it catches the sun. */
+const GLEAM = 1.35, GLINT = 0.9
 /** Afloat it leans a little towards the painter, who would hardly see it otherwise. */
 const LEAN = 0.35
 
@@ -53,7 +55,7 @@ const LANES = WAYS.map(({ land, joined, way, ends }) => ({
 
 interface One { mesh: Mesh<PlaneGeometry, MeshBasicNodeMaterial>; map: CanvasTexture; gain: { value: number }; from: Vector3; to: Vector3; facing: Quaternion; way: CubicInterpolant; joined: number; size: number; left: number; fall: number; age: number; afloat: number; phase: number; turn: number; free: boolean }
 
-/** Leaves and roses that let go of the great capital: they fall from where they were seen to the river, which takes them away. */
+/** Golden leaves and flowers that let go of the great capital: they fall from where they were seen to the river, which takes them away. */
 export class Fallen {
   readonly group = new Group()
   private ones: One[] = []
@@ -92,9 +94,7 @@ export class Fallen {
     c.clearRect(0, 0, PICTURE, PICTURE)
     c.drawImage(picture, 0, 0, PICTURE, PICTURE)
     one.map.needsUpdate = true
-    // The last pass over the picture darkens it, greens above all, and nothing does that to the capital.
-    one.gain.value = leaf ? 1.7 : 1.3
-    one.left = leaf ? LEAF : ROSE
+    one.left = leaf ? LEAF : FLOWER
     const { land: [middle, line, wide, high], joined, ways } = r.pick(LANES), turn = r.range(0, 2 * Math.PI), out = Math.sqrt(r.next())
     one.to.copy(onWater(middle + wide * out * Math.cos(turn), line + high * out * Math.sin(turn)))
     one.way = r.pick(ways)
@@ -134,6 +134,8 @@ export class Fallen {
     const z = one.way.evaluate(x)[0] + (to.z - one.way.evaluate(to.x)[0]) * (1 - 0.94 * smooth(to.x, one.joined, x)), bob = 0.002 * Math.sin(one.age * 2 + one.phase)
     const y = Math.max(rest, rest + (from.y - rest) * (1 - down) + swing * 0.018 * Math.cos(rock * 2))
     mesh.position.set(x, t < 1 ? y : rest + bob, t < 1 ? to.z : z)
+    // It is metal: now and then, as it rocks, it flashes.
+    one.gain.value = GLEAM + GLINT * Math.max(0, Math.sin(one.age * 1.3 + one.phase)) ** 14
     const spin = one.turn * (loose * Math.min(one.age, one.fall) * 0.9 + one.afloat * 1.6)
     this.q.setFromEuler(this.e.set(-Math.PI / 2 + LEAN, 0, spin))
     // It shows its face while it falls, and lies down when it reaches the water.

@@ -62,11 +62,11 @@ Un cuadro detiene el tiempo. Aquí el tiempo vuelve a correr, pero la historia n
 
 ### Las palabras de la reina
 
-Mientras la escena se prepara, bajo el título del cuadro, una pluma invisible escribe trazo a trazo el relato de Gertrudis en el inglés de Shakespeare: «Her clothes spread wide…». Como en la obra, la escena llega primero en palabras. Cuando todo está listo, el visitante elige si quiere entrar con música o en silencio. Entonces las palabras se desvanecen, el cuadro crece hasta ocupar su sitio y lo que contaban empieza a suceder.
+Mientras la escena se prepara, bajo el título del cuadro, una pluma invisible escribe trazo a trazo el relato de Gertrudis: «Her clothes spread wide…», «Sus vestidos se extendieron…». Como en la obra, la escena llega primero en palabras. Cuando todo está listo, el visitante elige si quiere entrar con música o en silencio. Entonces las palabras se desvanecen, el cuadro crece hasta ocupar su sitio y lo que contaban empieza a suceder.
 
 La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma y la «d» se inclina hacia atrás, como entonces. Algunas formas de la época, como la «s» larga o la «h» que cuelga del renglón, se han acercado a las de hoy para que se lea sin esfuerzo.
 
-El texto también puede verse en castellano si se añade `?lang=es` a la dirección de la página.
+El texto aparece en castellano para quien entra desde España o Hispanoamérica, o tiene el navegador en español, y en inglés para los demás. Si se añade `?lang=es` o `?lang=en` a la dirección de la página, se elige a mano.
 
 ### Sigue siendo pintura
 

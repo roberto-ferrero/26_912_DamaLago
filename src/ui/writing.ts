@@ -1,4 +1,5 @@
 import { write } from './hand'
+import { visitorLanguage } from './language'
 import { Pen, plan, run } from './pen'
 import type { Order } from './pen.worker'
 import Clerk from './pen.worker?worker&inline'
@@ -25,8 +26,6 @@ const SPEECHES = {
     ]
   }
 }
-/** In English, as Shakespeare wrote it, unless the address asks for `lang=es`. */
-const language = new URLSearchParams(location.search).get('lang')?.toLowerCase().startsWith('es') ? 'es' : 'en'
 /** Seconds that the title has for itself. */
 const WAIT = 0.9
 
@@ -35,7 +34,7 @@ const WAIT = 0.9
  * is busy with building the scene and would hold it still. Where that cannot be, it writes from here.
  */
 export function handwrite(sheet: HTMLCanvasElement, whole: boolean) {
-  const { lines, seeds } = SPEECHES[language], page = plan(lines.map((line, i) => write(line, seeds[i], i === 0, i === lines.length - 1))), wait = whole ? undefined : WAIT
+  const language = visitorLanguage(), { lines, seeds } = SPEECHES[language], page = plan(lines.map((line, i) => write(line, seeds[i], i === 0, i === lines.length - 1))), wait = whole ? undefined : WAIT
   sheet.lang = language
   sheet.setAttribute('aria-label', lines.join(' '))
   sheet.style.setProperty('--aspect', String(page.width / page.height))

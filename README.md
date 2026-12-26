@@ -18,7 +18,9 @@ the browser warns about it the first time, and the visit can go on from *Advance
 the firewall must let Node.js through on private networks.
 
 Useful parameters: `?webgl` forces WebGL 2, `?direct` skips the intro, `?panel`
-opens the control panel, `?lang=es` writes the lines of *Hamlet* in Spanish.
+opens the control panel, `?lang=es` and `?lang=en`
+choose the language of the lines of *Hamlet*. Without them they are in Spanish for visitors with the browser in
+Spanish or on the time of Spain or Spanish America, and in English for the rest (`src/ui/language.ts`).
 
 - `src/painting.ts` holds the estimated camera and turns painting pixels into world positions.
 - `src/scene/` builds the banks, the river, the flowers and Ophelia.

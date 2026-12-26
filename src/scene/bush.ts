@@ -3,6 +3,8 @@ import { cameraPosition, max, normalWorld, positionWorld, pow, reflect, smoothst
 import { atDepth, pick, pixelSize, toPixel } from '../painting'
 import { curve, random, smooth } from '../random'
 import { bankEdge, bankHeight, foliageFront, SKIRT } from './banks'
+import { bundle } from './crowds'
+import { mirrored } from './river'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { breeze, flutter, light, painted, type N } from './materials'
 
@@ -27,20 +29,20 @@ export function roseHeads() {
   return heads
 }
 
-/** Leaflet along +y, 1 unit long: toothed, folded along the midrib and bent backwards. */
+/** Leaflet along +y, 1 unit long: folded along the midrib and bent backwards. */
 function leaflet() {
-  const rows = 6, across = [-1, -0.5, 0, 0.5, 1], position: number[] = [], at: number[] = [], index: number[] = []
+  const rows = 3, across = [-1, 0, 1], position: number[] = [], at: number[] = [], index: number[] = []
   for (let j = 0; j <= rows; j++) {
-    const t = j / rows, tooth = j % 2 ? 1.07 : 0.94, half = 0.31 * Math.sin(Math.PI * Math.min(1, 0.03 + 0.97 * t ** 0.78)) ** 0.8 * tooth
+    const t = j / rows, half = 0.32 * Math.sin(Math.PI * Math.min(1, 0.03 + 0.97 * t ** 0.78)) ** 0.8
     across.forEach(u => {
       const x = u * half, fold = Math.abs(x) * 0.55 - x * x * 1.1
       // The edge runs ahead of the midrib, as the veins do.
       position.push(x, t + 0.05 * Math.abs(u) * Math.sin(Math.PI * t), fold - 0.2 * t * t + 0.02 * u * Math.sin(t * 9))
       at.push(u, t)
     })
-    if (j < rows) for (let k = 0; k < 4; k++) {
-      const a = j * 5 + k
-      index.push(a, a + 1, a + 5, a + 1, a + 6, a + 5)
+    if (j < rows) for (let k = 0; k < 2; k++) {
+      const a = j * 3 + k
+      index.push(a, a + 1, a + 3, a + 1, a + 4, a + 3)
     }
   }
   return build(position, index, undefined, undefined, at)
@@ -151,7 +153,7 @@ export function bush() {
     side.crossVectors(along, face).normalize()
     tip.copy(start).addScaledVector(along, length).y -= length * 0.12
     // Stalk of the sprig, from the wood to its last leaflet.
-    const line = path([from, start, start.clone().lerp(tip, 0.55), tip], near ? 7 : 4)
+    const line = path([from, start, start.clone().lerp(tip, 0.55), tip], near ? 5 : 3)
     parts.push(tube(line, t => 0.0013 - 0.0008 * t, bark, 3))
     const list = near ? fine : plain, shade = r.range(0.86, 1.2) * (1.08 - 0.34 * depth), pairs = near ? 3 : 2
     for (let k = 0; k < pairs; k++) {
@@ -187,6 +189,9 @@ export function bush() {
   const tint = vec3(1).mul(rib.mul(0.38).add(vein.mul(0.16)).sub(smoothstep(0.6, 1, out).mul(0.12)).add(at.y.mul(0.14)).add(0.88)).add(vec3(0.5, 0.6, 0.45).mul(shine).mul(0.35))
   const group = new Group()
   const move = flutter(0.014, 0.4)
-  group.add(new Mesh(merge(parts), stalks), instances(leaflet(), painted({ position: move, contrast: 0.42, tint }), fine), instances(leaf(0.55, 0.42, 0.16), painted({ position: move, contrast: 0.3 }), plain), instances(leaf(0.2, 0.3, 0.12), painted({ position: move, contrast: 0.3 }), narrow))
+  group.add(bundle('stalks', new Mesh(merge(parts), stalks)), instances(leaflet(), painted({ position: move, contrast: 0.42, tint }), fine, 'leaflets'), instances(leaf(0.55, 0.42, 0.16), painted({ position: move, contrast: 0.3 }), plain, 'plain'), instances(leaf(0.2, 0.3, 0.12), painted({ position: move, contrast: 0.3 }), narrow))
+  // One leaf out of five is enough for the river to mirror.
+  const reflection = instances(leaf(0.62, 0.42, 0.16), painted({ position: move, contrast: 0.3 }), [...fine, ...plain].filter((_, i) => i % 5 === 0).map(p => ({ ...p, scale: (p.scale as number) * 1.8 })))
+  group.add(mirrored(reflection, true))
   return group
 }

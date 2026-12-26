@@ -5,6 +5,7 @@ import shapes from '../assets/hands.json'
 import { PAINTING, atRange, clampTo, onWater, pick, pixelSize, REST, toPixel, type Outline } from '../painting'
 import { curve, random, smooth } from '../random'
 import { settings } from '../settings'
+import { bundle } from './crowds'
 import { build, merge, path, tube } from './geometry'
 import { underCloth } from './torso'
 import { LIGHT, swell, wet, type N } from './materials'
@@ -211,16 +212,16 @@ export function scalp() {
     const lift = r.range(0.0006, 0.0045), side = turn < 90 ? 1 : -1
     const points = [0, 0.25, 0.5, 0.75, 1].map(t => onHead(Math.min(172, start + sweep * t), turn - side * 10 * t * t + drift * t, 0.0007 + lift * Math.sin(Math.min(1, t * 2 + 0.15) * 1.57)))
     const base = r.range(0.4, 1) * pixelSize(points[0]), tone = r.range(0.65, 1.3), first = i % 3 ? r.range(0.5, 0.95) : 0
-    parts.push(tube(path(points, 14), t => base * Math.min(1, 0.08 + 3 * t) * (1 - 0.7 * t), (q, t) => {
+    parts.push(tube(path(points, 8), t => base * Math.min(1, 0.08 + 3 * t) * (1 - 0.7 * t), (q, t) => {
       const at = toPixel(q)
       pick(at.x, at.y, c)
       // Only the colours of painted hair belong here.
       if (c.r > 0.3 || c.r < c.g * 1.2) c.set('#4f2c14')
       // The first hairs are fine, and let the skin through.
       return c.lerp(new Color('#4a2912'), 0.4).multiplyScalar(tone).lerp(fine, first * smooth(0.2, 0, t))
-    }, 4))
+    }, 3))
   }
-  return new Mesh(merge(parts), wet(attribute('color', 'vec3') as N, swell()))
+  return bundle('scalp', new Mesh(merge(parts), wet(attribute('color', 'vec3') as N, swell())))
 }
 
 /** A lock leaves the head around a turn (degrees) and floats along pixels of the painting. */
@@ -249,7 +250,7 @@ export function hair() {
     root.y = Math.min(root.y, r.range(0.004, 0.035))
     const floating = lock.map(([x, y], k) => onWater(x + r.spread(9) + shift * 0.5 + (k / 4) * r.spread(18), y + shift * 0.7 + z * (k / 4) + sway * Math.sin(k * 1.7 + curl), rise * (0.7 + 0.3 * k)))
     const points = [root, root.clone().lerp(floating[0], 0.45).setY(-0.004), ...floating]
-    const line = path(points, 28).slice(0, Math.max(9, Math.round(28 * end)))
+    const line = path(points, 18).slice(0, Math.max(6, Math.round(18 * end)))
     const base = r.range(0.6, 1.5) * pixelSize(points[0]), tone = r.range(0.6, 1.35)
     parts.push(tube(line, t => base * Math.min(1, 0.1 + 6 * t) * (1 - 0.92 * t), (p, t) => {
       const q = toPixel(p)
@@ -260,5 +261,5 @@ export function hair() {
   }
   const q = positionLocal
   const wave = sin(q.x.mul(14).sub(settings.time.mul(1.5)).add(q.z.mul(9))).mul(0.007).mul(settings.life)
-  return new Mesh(merge(parts), wet(attribute('color', 'vec3') as N, swell(q.add(vec3(0, wave.mul(0.35), wave)))))
+  return bundle('locks', new Mesh(merge(parts), wet(attribute('color', 'vec3') as N, swell(q.add(vec3(0, wave.mul(0.35), wave))))))
 }

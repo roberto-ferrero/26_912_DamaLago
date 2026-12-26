@@ -7,7 +7,7 @@ import { bankHeight } from './banks'
 import { LOOSESTRIFE, loosestrifeDepth, roseHeads } from './bush'
 import { onCloth } from './torso'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
-import { above } from './river'
+import { above, mirrored } from './river'
 import { breeze, flutter, painted, swell, type N } from './materials'
 
 /** Open flower facing +z, 1 unit across, with a coloured heart. */
@@ -64,7 +64,7 @@ export function flowers() {
   const r = random(29), group = new Group()
   const facing = (tilt: number, spread: number) => new Quaternion().setFromEuler(new Euler(tilt + r.spread(spread), r.spread(spread), r.range(0, 6.3), 'YXZ'))
   const roses = roseHeads().map((position): Placement => ({ position, rotation: facing(-0.1, 0.8), scale: pixelSize(position) * r.range(21, 30), color: new Color('#e6d5c6').multiplyScalar(r.range(0.88, 1.08)) }))
-  group.add(instances(flower(5, '#c09a3c'), petal(flutter(0.014, 0.25)), roses))
+  group.add(mirrored(instances(flower(5, '#c09a3c'), petal(flutter(0.014, 0.25)), roses)))
 
   const bob = positionLocal.add(vec3(0, sin(settings.time.mul(1.1).add(positionLocal.x.mul(4))).mul(0.003).mul(settings.life), 0))
   const float = petal(bob), hers = petal(swell())
@@ -144,5 +144,5 @@ export function flowers() {
   const stem = painted({ position: breeze(0.012), contrast: 0.3 })
   stem.vertexColors = true
   group.add(new Mesh(merge(shoots), stem), instances(leaf(0.27, 0.5, 0.12), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), greens), instances(leaf(0.27, 0.5, 0.12), painted({ position: swell(), contrast: 0.3 }), sprigs))
-  return above(group)
+  return above(group, 0.1)
 }

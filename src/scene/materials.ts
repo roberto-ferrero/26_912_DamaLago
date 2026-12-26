@@ -44,7 +44,7 @@ function buildNoise(size = 256) {
   map.magFilter = LinearFilter
   map.minFilter = LinearMipmapLinearFilter
   map.generateMipmaps = true
-  map.anisotropy = 8
+  map.anisotropy = 4
   map.needsUpdate = true
   return map
 }

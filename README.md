@@ -26,6 +26,12 @@ opens the control panel.
 - `src/ui/intro.ts` holds the opening, with the timings of *Storm over the Black Sea*.
 - `tools/` sculpts the head and the hands from points measured on the painting.
 
+The picture adapts to the machine: while the painting still covers the scene, `src/quality.ts` times a few
+frames and chooses how many pixels to draw, and it keeps watching afterwards. The panel's *Performance* folder
+fixes a quality by hand. Leaves, stalks and hairs that no view can show are listed in `src/data/seen.json` and
+left out. After changing the vegetation, the hair or the range of the camera, take that census again with
+`npm run dev` running: `node tools/seen.mjs` (it needs Playwright).
+
 Music: Thomas Tallis, *Spem in alium*, sung by the Oxford Camerata under Jeremy Summerly.
 The recording is not in the repository; the experience looks for it at
 `public/music/spem-in-alium.mp3` and stays silent without it. The point where it enters is

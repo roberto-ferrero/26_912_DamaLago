@@ -3,9 +3,11 @@ import './styles.css'
 import { CameraRig, FreeCamera, view } from './camera'
 import { PAINTING, loadPainting } from './painting'
 import { Picture } from './post'
+import { Quality } from './quality'
 import { settings, tempo } from './settings'
 import { blow, pollen } from './scene/air'
 import { banks } from './scene/banks'
+import { crowds, showAll } from './scene/crowds'
 import { dragonflies } from './scene/dragonflies'
 import { Drifters } from './scene/drifters'
 import { flowers } from './scene/flowers'
@@ -54,15 +56,18 @@ async function start() {
   const picture = new Picture(renderer, scene, rig.camera)
 
   const refreshCompare = createCompare(stage)
+  /** Kinds of screen and ways of the camera that nobody took a census of show things that were left out. */
+  const uncounted = () => view.yaw > 10 || view.up > 6 || view.down > 3 || rig.camera.aspect > 2.8 || rig.camera.aspect < 1.4
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = stage
-    renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(3.2e6 / (w * h))))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(quality.pixels / (w * h))))
     renderer.setSize(w, h, false)
     rig.resize(w / h)
     free.resize()
     // On the body: the measures of the intro and of the white frame derive from it there.
     document.body.style.setProperty('--painting-width', `${Math.min(w, h * PAINTING.aspect)}px`)
   }
+  const quality = new Quality(renderer, picture, resize)
   addEventListener('resize', resize)
   resize()
 
@@ -78,20 +83,25 @@ async function start() {
 
   if (query.has('still')) {
     // Single frames on demand, used to check the framing against the painting.
+    const pose = (time: number, yaw: number, pitch: number) => {
+      rig.set(yaw, pitch)
+      animate(time)
+    }
     Object.assign(window, {
       still: async (time = 0, yaw = 0, pitch = 0, life = 1, mood = life) => {
         settings.life.value = life
         settings.mood.value = mood
-        rig.set(yaw, pitch)
-        animate(time)
+        pose(time, yaw, pitch)
         const { zoom, eye } = window as unknown as { zoom?: [number, number, number]; eye?: number[] }
         if (eye) {
           // From anywhere in the set: position and target.
           free.camera.position.fromArray(eye)
           if (eye.length > 6) free.camera.up.set(eye[6], eye[7], eye[8])
           free.camera.lookAt(eye[3], eye[4], eye[5])
+          showAll(true)
           return picture.render(free.camera)
         }
+        showAll(uncounted())
         if (zoom) {
           const [x, y, w] = zoom
           rig.camera.aspect = PAINTING.aspect
@@ -99,7 +109,7 @@ async function start() {
         }
         picture.render(rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer, structure, picture
+      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality
     })
     return
   }
@@ -113,7 +123,7 @@ async function start() {
     }
     panel.controllersRecursive().forEach(c => c.updateDisplay())
   }
-  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam }, structure, backend)
+  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam }, structure, quality, backend)
   byId<HTMLButtonElement>('home').onclick = () => roam(false)
   const toggle = byId<HTMLButtonElement>('togglePanel')
   const showPanel = (on: boolean) => {
@@ -139,7 +149,13 @@ async function start() {
     rig.aim((2 * (e.clientX - box.left)) / box.width - 1, 1 - (2 * (e.clientY - box.top)) / box.height)
   })
   document.documentElement.addEventListener('pointerleave', () => rig.aim(0, 0))
-  await picture.compile(rig.camera)
+  await quality.tune(() => picture.compile(rig.camera), () => {
+    // As it is when everything is awake.
+    settings.life.value = settings.mood.value = 1
+    animate(0)
+    picture.render(rig.camera)
+  })
+  settings.mood.value = 0
   const count = createVitals(byId('vitals'), backend)
   let first = true, dirty = true
   addEventListener('resize', () => { dirty = true })
@@ -157,8 +173,13 @@ async function start() {
     dirty = false
     rig.step(delta)
     animate(clock)
-    picture.render(free.step(delta))
-    if (!opening()) count(now)
+    const camera = free.step(delta), start = performance.now()
+    showAll(camera !== rig.camera || uncounted())
+    picture.render(camera)
+    if (!opening()) {
+      count(now)
+      quality.watch(delta, start)
+    }
     if (first) {
       first = false
       intro.finish(() => sound.start()).catch(console.error)

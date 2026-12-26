@@ -1,7 +1,11 @@
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three/webgpu'
+import { REST } from '../painting'
+import { crowd } from './crowds'
 
+/** One geometry with all the parts. It remembers where the vertices and the indices of each one end. */
 export const merge = (parts: BufferGeometry[]) => {
   const position: number[] = [], color: number[] = [], normal: number[] = [], index: number[] = []
+  const ends = { vertex: [] as number[], index: [] as number[] }
   let offset = 0
   for (const g of parts) {
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color')
@@ -14,8 +18,12 @@ export const merge = (parts: BufferGeometry[]) => {
     if (idx) for (let i = 0; i < idx.count; i++) index.push(idx.getX(i) + offset)
     else for (let i = 0; i < p.count; i++) index.push(i + offset)
     offset += p.count
+    ends.vertex.push(offset)
+    ends.index.push(index.length)
   }
-  return build(position, index, color, normal)
+  const g = build(position, index, color, normal)
+  g.userData.ends = ends
+  return g
 }
 
 export function build(position: number[], index: number[], color?: number[], normal?: number[], uv?: number[]) {
@@ -65,8 +73,21 @@ export function tube(points: Vector3[], radius: (t: number) => number, color: (p
 
 export interface Placement { position: Vector3; rotation: Quaternion; scale: number | Vector3; color: Color }
 
-/** Copies of a geometry. Each one also knows where it is attached and has a phase of its own (`root`). */
-export function instances(geometry: BufferGeometry, material: Material, list: Placement[]) {
+/** Copies kept by `instances`, to build shorter lists from them. */
+export const placements = new WeakMap<InstancedMesh, Placement[]>()
+
+/**
+ * Copies of a geometry. Each one also knows where it is attached and has a phase of its own (`root`).
+ * The closest ones to the painter go first, so that they hide the rest before it is shaded.
+ * Those of a named list that nobody could see are left for the free camera.
+ */
+export function instances(geometry: BufferGeometry, material: Material, all: Placement[], name?: string): InstancedMesh {
+  const eye = new Vector3(0, REST.height, REST.distance), range = new Map(all.map(p => [p, p.position.distanceToSquared(eye)]))
+  const list = all.slice().sort((a, b) => range.get(a)! - range.get(b)!)
+  return name ? crowd(name, list, (own, seen) => copies(geometry, material, own, seen)) : copies(geometry, material, list)
+}
+
+function copies(geometry: BufferGeometry, material: Material, list: Placement[], seen = list.length) {
   const root = new Float32Array(list.length * 4)
   const mesh = new InstancedMesh(geometry, material, list.length)
   const m = new Matrix4(), s = new Vector3()
@@ -78,7 +99,29 @@ export function instances(geometry: BufferGeometry, material: Material, list: Pl
   })
   geometry.setAttribute('root', new InstancedBufferAttribute(root, 4))
   mesh.frustumCulled = false
+  placements.set(mesh, list.slice(0, seen))
   return mesh
+}
+
+/** The same mesh without the triangles that lie wholly over, or under, a height. */
+export function trimmed(g: BufferGeometry, keep: (low: number, high: number) => boolean) {
+  const index = g.getIndex()!, p = g.getAttribute('position'), out: number[] = []
+  const { seen } = g.userData
+  let left = 0
+  for (let i = 0; i < index.count; i += 3) {
+    if (i === seen) left = out.length
+    const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)], y = [p.getY(a), p.getY(b), p.getY(c)]
+    if (keep(Math.min(...y), Math.max(...y))) out.push(a, b, c)
+  }
+  // The vertices are shared with the original.
+  const cut = new BufferGeometry()
+  for (const [name, attribute] of Object.entries(g.attributes)) cut.setAttribute(name, attribute)
+  cut.setIndex(new BufferAttribute(new Uint32Array(out), 1))
+  if (seen) {
+    cut.userData.seen = seen < index.count ? left : out.length
+    cut.setDrawRange(0, g.drawRange.count === Infinity ? Infinity : cut.userData.seen)
+  }
+  return cut
 }
 
 /** Smooth path through control points. */

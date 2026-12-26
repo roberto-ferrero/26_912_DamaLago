@@ -3,11 +3,16 @@ import { settings, tempo } from '../settings'
 import { compare } from './compare'
 import { music } from './sound'
 import { view } from '../camera'
+import type { Quality } from '../quality'
 import type { createStructure } from './structure'
 
-export function createPanel(refresh: { compare: () => void; volume: () => void; free: (on: boolean) => void }, structure: ReturnType<typeof createStructure>, backend: string) {
+export function createPanel(refresh: { compare: () => void; volume: () => void; free: (on: boolean) => void }, structure: ReturnType<typeof createStructure>, quality: Quality, backend: string) {
   const gui = new GUI({ title: `Control Panel · ${backend}`, width: 300 })
   const { water, air, strokes } = settings
+
+  const speed = gui.addFolder('Performance')
+  speed.add(quality, 'mode', { Automatic: 'auto', Maximum: 0, High: 2, Medium: 4, Light: 6, Lightest: 8 }).name('Quality').onChange((mode: 'auto' | number) => quality.choose(mode))
+  speed.add({ get size() { const c = document.getElementById('scene') as HTMLCanvasElement; return `${c.width} × ${c.height}` } }, 'size').name('Resolution').disable().listen()
 
   const camera = gui.addFolder('Camera')
   camera.add(view, 'free').name('Free camera (C)').onChange(refresh.free)

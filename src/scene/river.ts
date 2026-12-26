@@ -1,10 +1,10 @@
-import { Color, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
+import { Color, Euler, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, NoBlending, Object3D, type Camera, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attribute, cameraPosition, exp, max, mix, normalWorld, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, texture, vec2, vec3, viewportSharedTexture } from 'three/tsl'
 import { settings } from '../settings'
 import { inside, onWater, pick, pixelSize } from '../painting'
 import { random } from '../random'
-import { build, instances, leaf, type Placement } from './geometry'
+import { build, instances, leaf, placements, trimmed, type Placement } from './geometry'
 import { drift, light, noise, wet, type N } from './materials'
 import { bankEdge } from './banks'
 import { FIELD, currentTexture } from './current'
@@ -13,6 +13,8 @@ import { SKIRT } from './ophelia'
 
 const { time, life, water } = settings
 const SURFACE = 10
+/** Layer of what the water mirrors: a lighter version of the set. */
+const MIRROR = 1
 
 const cheek = onWater(505, 925)
 /** The surface itself: refraction, reflection and the pattern that shows the current. */
@@ -36,7 +38,13 @@ function surface() {
   const view = cameraPosition.sub(positionWorld).normalize()
 
   const behind = viewportSharedTexture(screenUV.add(slope.sub(ring.mul(0.6)).sub(c.rg.sub(0.5).mul(water.ripples).mul(0.25)).mul(vec2(0.02, 0.03)).mul(water.refraction)))
-  const mirror = reflector({ resolutionScale: 0.5 })
+  const mirror = reflector({ resolutionScale: 0.5, bounces: false })
+  const base = (mirror as N)._reflectorBaseNode, copy = base.getVirtualCamera.bind(base)
+  base.getVirtualCamera = (camera: Camera) => {
+    const virtual = copy(camera)
+    virtual.layers.set(MIRROR)
+    return virtual
+  }
   mirror.uvNode = mirror.uvNode!.add(slope.mul(vec2(0.05, 0.12)))
 
   const fresnel = pow(max(normal.dot(view), 0).oneMinus(), 4).mul(1.15).add(0.03).mul(water.reflection).clamp(0, 1)
@@ -74,7 +82,7 @@ export const bedHeight = (x: number, z: number) =>
 /** Sphere whose triangles share vertices, so that it can be deformed and stay smooth. */
 export const smoothSphere = (detail: number) => mergeVertices(new IcosahedronGeometry(1, detail).deleteAttribute('normal').deleteAttribute('uv'), 1e-4)
 
-/** Bed of a rainy woodland stream: silt, gravel and mossy stones. */
+/** Bed of a rainy woodland stream: silt, gravel and mossy stones. Pebbles have fewer faces than stones. */
 function bed() {
   const group = new Group()
   const r = random(21)
@@ -92,19 +100,21 @@ function bed() {
   const moss = smoothstep(0.45, 0.85, normalWorld.y).mul(smoothstep(0.42, 0.58, texture(noise, w.mul(0.9)).b))
   const tone = attribute('color', 'vec3') as N
   const stone = tone.mul(mottling.mul(1.3).add(0.4)).mul(max(normalWorld.dot(light), 0).mul(0.75).add(0.2))
+  const material = wet(mix(stone, vec3(0.09, 0.13, 0.03).mul(mottling.add(0.5)), moss.mul(0.75)))
   for (let shape = 0; shape < 4; shape++) {
-    const g = smoothSphere(3)
-    const q = g.getAttribute('position')
-    const v = new Vector3(), c: number[] = []
     const seed = r.range(0, 50)
-    for (let i = 0; i < q.count; i++) {
-      v.fromBufferAttribute(q, i)
-      const d = 1 + 0.16 * Math.sin(v.x * 2.3 + seed) + 0.13 * Math.sin(v.y * 3.1 + seed * 2) + 0.12 * Math.sin(v.z * 2.7 + seed * 3)
-      q.setXYZ(i, v.x * d, v.y * d * 0.55, v.z * d * 0.82)
-      c.push(1, 1, 1)
+    const rock = (detail: number) => {
+      const g = smoothSphere(detail), q = g.getAttribute('position'), v = new Vector3(), c: number[] = []
+      for (let i = 0; i < q.count; i++) {
+        v.fromBufferAttribute(q, i)
+        const d = 1 + 0.16 * Math.sin(v.x * 2.3 + seed) + 0.13 * Math.sin(v.y * 3.1 + seed * 2) + 0.12 * Math.sin(v.z * 2.7 + seed * 3)
+        q.setXYZ(i, v.x * d, v.y * d * 0.55, v.z * d * 0.82)
+        c.push(1, 1, 1)
+      }
+      g.computeVertexNormals()
+      g.setAttribute('color', build(c, []).getAttribute('position'))
+      return g
     }
-    g.computeVertexNormals()
-    g.setAttribute('color', build(c, []).getAttribute('position'))
     const list: Placement[] = []
     for (let i = 0; i < 420; i++) {
       const x = r.range(-3.6, 3.6), z = r.range(-1.7, 1.7)
@@ -117,7 +127,7 @@ function bed() {
         color: new Color(r.pick(['#8d7a62', '#6f6656', '#a08a68', '#5a4a3b', '#7a705f', '#94643f'])).multiplyScalar(r.range(0.7, 1.15))
       })
     }
-    group.add(instances(g, wet(mix(stone, vec3(0.09, 0.13, 0.03).mul(mottling.add(0.5)), moss.mul(0.75))), list))
+    group.add(instances(rock(1), material, list.filter(p => p.scale as number < 0.035)), instances(rock(2), material, list.filter(p => p.scale as number >= 0.035)))
   }
   return group
 }
@@ -160,7 +170,7 @@ function weed() {
   const q = positionLocal
   const wave = sin(time.mul(1.4).sub(q.x.mul(7)).add(q.z.mul(5))).mul(0.006).mul(life)
   const tone = vec3(normalWorld.y.abs().mul(0.3).add(0.78))
-  return instances(leaf(0.2, 0.4, 0.05), wet(tone, q.add(vec3(0, wave.mul(0.4), wave))), list)
+  return instances(leaf(0.2, 0.4, 0.05), wet(tone, q.add(vec3(0, wave.mul(0.4), wave))), list, 'weed')
 }
 
 export function river() {
@@ -170,35 +180,64 @@ export function river() {
     part.name = name
     group.add(part)
   }
+  // The weed floats over the bed.
+  parts.weed.renderOrder = -1
   return group
+}
+
+/** What the water mirrors. The rest is left out, as nobody would miss it in a rippled reflection. */
+export function mirrored<T extends Object3D>(object: T, only = false) {
+  object.traverse(o => { only ? o.layers.set(MIRROR) : o.layers.enable(MIRROR) })
+  return object
 }
 
 /**
  * The surface shows, displaced, whatever was drawn before it. What stands above the
  * water is therefore drawn after it, or its outline would leak into the ripples.
+ * `far` (0 to 1) sorts it from the closest to the farthest: what is hidden is then not shaded.
  */
-export function above(object: Object3D) {
+export function above<T extends Object3D>(object: T, far = 0) {
   object.traverse(o => {
     if (!(o instanceof Mesh)) return
     o.material.transparent = true
+    // Solid things only share the queue; mixing them with what is behind would cost memory traffic.
+    if (!o.material.opacityNode) o.material.blending = NoBlending
     // They write depth like solid things: drawing back and front apart would only double the work.
     o.material.forceSinglePass = true
     // Things with a melted rim go last, over what shows through it.
-    o.renderOrder = SURFACE + 10 + (o.renderOrder > 0 ? 1 : 0)
+    o.renderOrder = SURFACE + 10 + (o.renderOrder > 0 ? 1 : far * 0.9)
   })
   return object
 }
 
+/** How far the wind and the swell move things up or down, at most. */
+const STIR = 0.05
+
 /** For things half sunk in the river: a first copy, drawn before the surface, holds the sunken part. */
-export function halfSunk(object: Object3D) {
-  const group = new Group(), sunken = object.clone()
-  sunken.traverse(o => {
+export function halfSunk(object: Object3D, far = 0) {
+  const group = new Group()
+  object.updateMatrixWorld(true)
+  object.traverse(o => {
     if (!(o instanceof Mesh)) return
-    o.material = o.material.clone()
+    const material = o.material.clone()
     // A little above the water too: ripples also show what stands beside the waterline.
-    o.material.maskNode = positionWorld.y.lessThan(0.03)
-    o.renderOrder = 2
+    material.maskNode = positionWorld.y.lessThan(0.03)
+    let sunken: Mesh
+    if (o instanceof InstancedMesh) {
+      const reach = (p: Placement) => typeof p.scale === 'number' ? p.scale : Math.max(...p.scale.toArray())
+      const list = placements.get(o)!.filter(p => p.position.y - reach(p) < 0.03 + STIR)
+      if (!list.length) return
+      sunken = instances(o.geometry.clone(), material, list)
+    } else {
+      sunken = new Mesh(trimmed(o.geometry, low => low < 0.03 + STIR), material)
+      o.geometry = trimmed(o.geometry, (_, high) => high > -STIR)
+    }
+    // The solid ones before the bed, which they hide.
+    sunken.userData.from = o
+    o.userData.sunken = sunken
+    sunken.renderOrder = material.transparent ? 2 : -2
+    group.add(sunken)
   })
-  group.add(sunken, above(object))
+  group.add(above(object, far))
   return group
 }

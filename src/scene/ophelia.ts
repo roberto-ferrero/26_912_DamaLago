@@ -6,7 +6,7 @@ import { smooth } from '../random'
 import { build, path } from './geometry'
 import { embroideryTexture } from './embroidery'
 import { HEAD_CONTRAST, coverage, hair, handGeometry, headGeometry, neckGeometry, scalp } from './head'
-import { halfSunk } from './river'
+import { halfSunk, mirrored } from './river'
 import { light, noise, swell, wet, type N } from './materials'
 import { torsoGeometry } from './torso'
 
@@ -18,15 +18,16 @@ export function textured(position?: N, contrast = 0.35, embroidery?: (own: N) =>
   if (!paint) {
     paint = new Texture(image)
     paint.colorSpace = 'srgb'
-    paint.anisotropy = 8
+    paint.anisotropy = 4
     paint.needsUpdate = true
   }
   const shade = normalWorld.dot(light).mul(0.5).add(0.5).mul(contrast * 2).add(1 - contrast)
+  // Shares are kept within bounds: on slivers of triangles they are extrapolated, and left sparks.
   let own = (attribute('color', 'vec3') as N).mul(shade)
   if (embroidery) own = embroidery(own)
   let painting: N = texture(paint, uv()).rgb
-  if (twin) painting = (mix as N)(painting, texture(paint, attribute('twinAt', 'vec2')).rgb, attribute('twin', 'float'))
-  return wet((mix as N)(own, painting, ophelia.texture.mul(attribute('coverage', 'float') as N)), position)
+  if (twin) painting = (mix as N)(painting, texture(paint, attribute('twinAt', 'vec2')).rgb, (attribute('twin', 'float') as N).clamp(0, 1))
+  return wet((mix as N)(own, painting, ophelia.texture.mul((attribute('coverage', 'float') as N).clamp(0, 1))), position)
 }
 
 /** UVs that place the painting on a geometry as seen from the resting camera. */
@@ -128,19 +129,19 @@ export function ophelia3d() {
   const chest = dissolved(bodice, textured(swell(), 0.35, embroidery([540, 800], [840, 965], 360)))
   // It melts away with the depth it has at each moment, as the swell lifts it and lets it sink.
   chest.material.opacityNode = (attribute('shown', 'float') as N).mul(smoothstep(-0.045, 0.008, positionWorld.y))
-  group.add(
+  group.add(...[
     dissolved(skirt, textured(flowing, 0.5, embroidery([1080, 895], [1820, 1075], 620))),
     chest
-  )
+  ].map(o => mirrored(o)))
   const veiled = dissolved(veil, textured(drifting), 1)
 
   const hand = new Color('#c4915f')
   const head = headGeometry()
   group.add(
-    new Mesh(project(head), textured(swell(), HEAD_CONTRAST, undefined, true)),
+    mirrored(new Mesh(project(head), textured(swell(), HEAD_CONTRAST, undefined, true))),
     scalp(),
     new Mesh(project(neckGeometry(), true), textured(swell())),
-    forearm(project(handGeometry('left', hand), true)),
+    mirrored(forearm(project(handGeometry('left', hand), true))),
     forearm(project(handGeometry('right', hand), true)),
     hair()
   )
@@ -152,7 +153,7 @@ export function ophelia3d() {
     share.setX(i, share.getX(i) * smooth(0.16, 0.07, c.r) * smooth(1.05, 1.3, c.r / (c.g + 0.004)))
   }
   const all = new Group()
-  all.add(veiled, dissolved(mass, textured(drifting), 1), halfSunk(group))
+  all.add(veiled, dissolved(mass, textured(drifting), 1), halfSunk(group, 0.05))
   all.name = 'ophelia'
   return all
 }

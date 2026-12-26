@@ -5,7 +5,8 @@ import { bush } from './bush'
 import { irises } from './irises'
 import { build, instances, leaf, merge, path, tube, type Placement } from './geometry'
 import { flutter, painted } from './materials'
-import { above, halfSunk, smoothSphere } from './river'
+import { bundle } from './crowds'
+import { above, halfSunk, mirrored, smoothSphere } from './river'
 import { project, textured } from './ophelia'
 
 /** Far waterline, authored as painting pixels: [x, y]. */
@@ -41,14 +42,14 @@ function fringe() {
     calm(pick(q.x + r.spread(30), q.y - r.range(0, 60), c)).lerp(new Color(r.pick(['#33481a', '#4a5a20', '#5a4a22'])), 0.5).multiplyScalar(r.range(0.7, 1.7))
     grass.push({ position, rotation: turn(r.spread(0.5), r.spread(1.2), r.spread(0.9)), scale: r.range(0.035, 0.12), color: c.clone() })
   }
-  const rock = smoothSphere(3), p = rock.getAttribute('position')
+  const rock = smoothSphere(2), p = rock.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + 0.14 * Math.sin(x * 3.1 + z * 2) + 0.12 * Math.sin(y * 3.7 + x)
     p.setXYZ(i, x * d, y * d, z * d)
   }
   rock.computeVertexNormals()
   const group = new Group()
-  group.add(instances(rock, painted({ contrast: 0.7, grain: 0.8 }), stones), instances(leaf(0.16, 0.35, 0.2), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), grass))
+  group.add(instances(rock, painted({ contrast: 0.7, grain: 0.8 }), stones), instances(leaf(0.16, 0.35, 0.2), painted({ position: flutter(0.008, 0.25), contrast: 0.3 }), grass, 'grass'))
   return group
 }
 
@@ -121,7 +122,10 @@ function leaves() {
       color: c.multiplyScalar(r.range(0.8, 1.28)).clone()
     })
   }
-  return instances(leaf(0.2, 0.4, 0.14), painted({ position: flutter(0.014, 0.4), contrast: 0.28 }), slender)
+  const material = () => painted({ position: flutter(0.014, 0.4), contrast: 0.28 }), group = new Group()
+  // One leaf out of five, a little larger, is enough for the river to mirror.
+  group.add(instances(leaf(0.2, 0.4, 0.14), material(), slender, 'willow'), mirrored(instances(leaf(0.26, 0.4, 0.14), material(), slender.filter((_, i) => i % 5 === 0).map(p => ({ ...p, scale: (p.scale as number) * 1.7 }))), true))
+  return group
 }
 
 type Stroke = [z: number, radius: number, taper: number, ...points: [number, number][]]
@@ -172,13 +176,16 @@ function boughs() {
   const material = painted({ contrast: 0.45, grain: 1.2 })
   material.vertexColors = true
   const group = new Group()
-  group.add(new Mesh(wood, textured(undefined, 0.3)), new Mesh(merge(parts), material))
+  group.add(new Mesh(wood, textured(undefined, 0.3)), bundle('twigs', new Mesh(merge(parts), material)))
   return group
 }
 
 export function banks() {
   const group = new Group()
-  const parts = { backdrop: above(backdrop()), ground: halfSunk(ground()), fringe: halfSunk(fringe()), boughs: halfSunk(boughs()), leaves: above(leaves()), bush: above(bush()), irises: halfSunk(irises()) }
+  const parts = {
+    irises: halfSunk(mirrored(irises()), 0), bush: above(bush(), 0.2), leaves: above(leaves(), 0.3), boughs: halfSunk(mirrored(boughs()), 0.4),
+    fringe: halfSunk(fringe(), 0.5), ground: halfSunk(mirrored(ground()), 0.6), backdrop: above(mirrored(backdrop()), 1)
+  }
   for (const [name, part] of Object.entries(parts)) {
     part.name = name
     group.add(part)

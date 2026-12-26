@@ -62,7 +62,7 @@ Un cuadro detiene el tiempo. Aquí el tiempo vuelve a correr, pero la historia n
 
 ### Las palabras de la reina
 
-Cuando el marco termina de abrirse, una pluma invisible escribe sobre Ofelia el relato de Gertrudis, línea a línea. Es como si la pluma fuera dejando un hilo sobre el lienzo: terminada cada línea, algo tira de él desde el último punto y la escritura se deshace hacia atrás, letra a letra, mientras el hilo se va hacia la derecha, ondulando con la corriente. Cuando se suelta el primer trazo, empieza la línea siguiente. La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «s» larga dentro de las palabras, la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
+Cuando el marco termina de abrirse, sobre la orilla oscura se pinta una gran «S» de oro. De ella nace una planta que empieza siendo voluta dorada, como en las capitulares de los libros antiguos, y al salir de la letra cobra vida y florece en rosas silvestres, como las que Millais pintó sobre el agua. Después, una pluma invisible escribe a su lado, trazo a trazo, el relato de Gertrudis, que se queda en la escena. La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «s» larga dentro de las palabras, la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
 
 ### Sigue siendo pintura
 

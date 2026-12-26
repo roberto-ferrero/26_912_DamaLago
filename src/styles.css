@@ -28,7 +28,7 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #stage { position: fixed; inset: var(--bar) 0; overflow: hidden; }
 #scene { display: block; width: 100%; height: 100%; touch-action: none; }
 /* Lines of Hamlet, written over the scene. */
-.writing { position: absolute; left: 0; width: 100%; pointer-events: none; }
+.writing { position: absolute; pointer-events: none; }
 /* Help of the free camera. */
 #roam { position: fixed; z-index: 1001; left: max(2.2vw, 14px); bottom: calc(var(--bar) + 14px); display: none; align-items: center; gap: 1.1em; padding: 6px 13px; border-radius: 6px; background: #10150ccc; color: #d9d4ce; font-size: clamp(12px, .9vw, 15px); }
 .roaming #roam { display: flex; }

@@ -214,11 +214,12 @@ const places = (word: string, i: number, w: number) => [i + w === 0 ? '^^' : '',
 export interface Stroke { x: number[]; y: number[]; width: number[]; length: number }
 export interface Row { strokes: Stroke[]; width: number }
 
-const SLANT = 0.2, SPACE = 0.9, FINE = 0.03
+/** `TIGHT`: how much of its natural room each letter takes. */
+const SLANT = 0.2, SPACE = 0.8, TIGHT = 0.93, FINE = 0.03
 /** The quill is cut broad and held askew: up to the right it draws hairlines, and down to the right its whole width. */
-const NIB = Math.PI * 0.24, THIN = 0.04, BROAD = 0.175
+const NIB = Math.PI * 0.24, THIN = 0.048, BROAD = 0.196
 
-function draw(points: readonly Point[], weight = 1): Stroke {
+function draw(points: readonly Point[], weight = 1, blot = random(1)): Stroke {
   const stroke: Stroke = { x: [], y: [], width: [], length: 0 }, { x, y, width } = stroke
   for (let i = 0; i < points.length - 1; i++) {
     const b = points[i], c = points[i + 1]
@@ -238,22 +239,28 @@ function draw(points: readonly Point[], weight = 1): Stroke {
     const across = Math.abs(Math.sin(Math.atan2(dy, dx) - NIB)), press = 0.85 + 0.3 * Math.max(0, -dy / long)
     return (THIN + (BROAD - THIN) * across ** 1.3 * weight) * press
   })
+  // Where the pen stops to turn, the ink gathers; and now and then the quill lets go of more than it should.
+  const pools = raw.map((_, i) => {
+    const p = Math.max(0, i - 4), q = Math.min(x.length - 1, i + 4), before = Math.atan2(y[i] - y[p], x[i] - x[p]), after = Math.atan2(y[q] - y[i], x[q] - x[i])
+    return i === p || i === q ? 0 : Math.min(1, Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before))) / 2.4) ** 1.5
+  })
+  const spills = Array.from({ length: Math.floor(blot.next() * 2.2) }, () => ({ at: blot.next() * x.length, wide: blot.range(1.2, 4), much: blot.range(0.3, 1.1) }))
   let gone = 0
   for (let i = 1; i < x.length; i++) stroke.length += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1])
   for (let i = 0; i < x.length; i++) {
     if (i) gone += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1])
     let sum = 0, count = 0
-    for (let k = Math.max(0, i - 3); k <= Math.min(x.length - 1, i + 3); k++, count++) sum += raw[k]
+    for (let k = Math.max(0, i - 3); k <= Math.min(x.length - 1, i + 3); k++, count++) sum += raw[k] * (1 + 0.8 * pools[k]) + 0.21 * spills.reduce((all, s) => all + s.much * Math.exp(-(((k - s.at) / s.wide) ** 2)), 0)
     // It lands with a touch of ink, and leaves as a hair.
     const left = stroke.length - gone, end = stroke.length < 0.4 ? 1 : Math.min(1, 0.3 + left / 0.35)
-    width.push((sum / count) * end * (1 + 0.25 * Math.exp(-gone / 0.06)))
+    width.push((sum / count) * end * (1 + 0.45 * Math.exp(-gone / 0.07)))
   }
   return stroke
 }
 
 /** A line of text as the movements of the pen that write it, from first to last. */
 export function write(text: string, seed: number, closes = false): Row {
-  const r = random(seed), strokes: Stroke[] = [], used: Record<string, number> = {}
+  const r = random(seed), blot = random(seed + 500), strokes: Stroke[] = [], used: Record<string, number> = {}
   /** One of the forms that fit the place, but never the one just used. */
   const choose = (word: string, i: number, w: number) => {
     const key = [...places(word, i, w).map(place => word[i] + place), word[i]].find(k => LETTERS[k])
@@ -267,11 +274,11 @@ export function write(text: string, seed: number, closes = false): Row {
     const late: Point[][] = []
     let pen: Point[] = [], weight = 1, open = false
     const lift = () => {
-      if (pen.length > 1) strokes.push(draw(pen, weight))
+      if (pen.length > 1) strokes.push(draw(pen, weight, blot))
       pen = []
     }
     const dot = () => {
-      for (const path of late.splice(0)) strokes.push(draw(path))
+      for (const path of late.splice(0)) strokes.push(draw(path, 1, blot))
     }
     for (let i = 0; i < word.length; i++) {
       // The row must end with the pen at its far end, so its last word is dotted before the last letter or the stop.
@@ -302,11 +309,11 @@ export function write(text: string, seed: number, closes = false): Row {
       })
       if (letter.late) late.push(place(letter.late))
       open = !!letter.to
-      x += letter.width * wide * size * 1.05
+      x += letter.width * wide * size * TIGHT
     }
     lift()
     dot()
-    if (closes && w === words.length - 1) strokes.push(draw(CLOSING.map(([px, py]) => [x + px + py * SLANT, py] as Point), 1.35))
+    if (closes && w === words.length - 1) strokes.push(draw(CLOSING.map(([px, py]) => [x + px + py * SLANT, py] as Point), 1.35, blot))
     x += SPACE + r.spread(0.1)
   })
   return { strokes, width: x - SPACE }

@@ -1,4 +1,5 @@
 import { random, smooth } from '../random'
+import { FLOWER, drawEmblem } from './emblem'
 
 /**
  * The great S that opens the text, as the illuminators drew them: a Roman letter in gold relief, and a plant that
@@ -10,7 +11,7 @@ export const CAPITAL = { width: 640, height: 710 }
 type Point = readonly [x: number, y: number, corner?: 1]
 /** `at`, along the stem from 0 to 1; `side`, 1 to its right and -1 to its left; how much it turns, in radians; its breadth. */
 type Sprout = readonly [at: number, side: 1 | -1, length: number, turn: number, breadth: number, kind?: 'tendril' | 'leaf' | 'bud']
-interface Stem { points: readonly Point[]; breadth: number; start: number; time: number; sprouts?: readonly Sprout[]; rose?: number; /** Where along it the gold turns green. */ alive?: readonly [number, number] }
+interface Stem { points: readonly Point[]; breadth: number; start: number; time: number; sprouts?: readonly Sprout[]; rose?: number; /** Where along it the gold turns green. */ alive?: readonly [number, number]; /** It grows from its end. */ back?: true }
 
 const LETTER: readonly Point[] = [
   [533, 4, 1], [527, 110], [523, 218, 1], [494, 148], [436, 82], [350, 47], [272, 50], [220, 88], [207, 146], [232, 206], [302, 256],
@@ -29,16 +30,16 @@ const SPINE: readonly Point[] = [
 ]
 
 const PLANT: readonly Stem[] = [
-  // From the foot of the lower bowl, out by the left and up to the first rose.
-  { points: [[318, 662], [312, 590], [290, 520], [246, 446], [176, 388], [104, 336], [44, 270], [12, 196], [14, 120], [22, 62]], breadth: 11, start: 1.5, time: 2.6, rose: 82, alive: [0.34, 0.6], sprouts: [
+  // Between the foot of the lower bowl and the first rose. The rose was there before, as the flower of the button, and the stem comes down from it.
+  { points: [[318, 662], [312, 590], [290, 520], [246, 446], [176, 388], [104, 336], [44, 270], [12, 196], [14, 120], [22, 62]], breadth: 11, start: 0.7, time: 2.6, back: true, rose: 82, alive: [0.34, 0.6], sprouts: [
     [0.07, -1, 128, 4.2, 15, 'tendril'], [0.17, -1, 168, 2.9, 31], [0.24, 1, 92, 1.5, 20], [0.36, 1, 60, 1.6, 16], [0.42, -1, 58, 1.8, 15], [0.5, 1, 62, 1.9, 17],
     [0.62, 1, 86, 0.5, 48, 'leaf'], [0.61, -1, 112, -0.5, 58, 'leaf'], [0.74, -1, 104, 0.7, 54, 'leaf'], [0.78, 1, 92, 0.5, 50, 'leaf'], [0.7, -1, 74, -1.1, 30, 'bud']
   ] },
-  { points: [[328, 662], [334, 604], [352, 552], [392, 512], [438, 500]], breadth: 10, start: 1.7, time: 1.5, sprouts: [
+  { points: [[328, 662], [334, 604], [352, 552], [392, 512], [438, 500]], breadth: 10, start: 2.4, time: 1.5, sprouts: [
     [0.16, 1, 170, 4.7, 14, 'tendril'], [0.42, -1, 74, 1.5, 19], [0.62, 1, 92, 2.2, 24], [0.74, -1, 62, 1.8, 17], [0.95, 1, 40, 1.6, 14]
   ] },
   // A branch goes down to the second rose.
-  { points: [[176, 388], [110, 392], [52, 430], [26, 492], [34, 560], [66, 622]], breadth: 10, start: 2.7, time: 1.6, rose: 88, alive: [-0.2, 0.3], sprouts: [
+  { points: [[176, 388], [110, 392], [52, 430], [26, 492], [34, 560], [66, 622]], breadth: 10, start: 1.9, time: 1.6, rose: 88, alive: [-0.2, 0.3], sprouts: [
     [0.2, -1, 84, -0.6, 46, 'leaf'], [0.42, 1, 108, 0.4, 56, 'leaf'], [0.55, -1, 86, 0.8, 46, 'leaf'], [0.7, 1, 102, 0.7, 54, 'leaf'], [0.84, 1, 88, -0.9, 28, 'bud']
   ] },
   // In the upper bowl.
@@ -54,17 +55,19 @@ const PLANT: readonly Stem[] = [
 ]
 
 /** Seconds from the first touch of the brush to the last petal. */
-const PAINT = 2.3, UNFURL = 1.15, OPEN = 1.5
+const PAINT = 2.6, UNFURL = 1.15, OPEN = 1.5
 export const GROWN = Math.max(...PLANT.map(p => p.start + p.time + (p.rose ? OPEN : UNFURL * 0.9)))
 
 const GILT = [232, 216, 170], GREEN = [122, 146, 78]
 const LEAF = { light: '#738e4a', dark: '#44602f', rib: '#b3c084' }
-const ROSE = { petal: '#efe7d3', fold: '#cfc1a2', heart: '#e2a42c', deep: '#8a5715', bud: '#e8b199', sepal: '#6f8b47' }
+const PAINTS = { petal: '#efe7d3', fold: '#cfc1a2', heart: '#e2a42c', deep: '#8a5715', bud: '#e8b199', sepal: '#6f8b47' }
 
 /** Points of a curve, evenly spread, and the direction it has at each. */
 interface Way { x: number[]; y: number[]; heading: number[] }
 
 const ways = PLANT.map(({ points }) => way(points, 48))
+/** Where the first rose is. */
+export const ROSE = { x: 22, y: 62 }
 const spine = way(SPINE, 150)
 const brush = way(BRUSH.map(([x, y]) => [x, y] as const), 90)
 
@@ -75,6 +78,9 @@ const nameOf = ({ stem, sprout }: Piece) => `${stem}.${sprout ?? 'rose'}`
 /** Seconds that a place stays bare, and that the new leaf or rose takes to grow, slower than the first one. */
 const BARE = 1.6, REGROW = 3.4
 
+/** Seconds in which the button comes apart, and where its four sprigs go. */
+const MORPH = 1.7, GROWS = [[30, 200], [610, 80], [50, 520], [320, 590]] as const
+
 export class Capital {
   /** When each piece that fell comes out again. */
   private again = new Map<string, number>()
@@ -83,11 +89,13 @@ export class Capital {
   private gold = document.createElement('canvas')
   private sheet = document.createElement('canvas')
   private made = ''
+  /** The button that it comes from, on the same sheet. */
+  home = { x: 22, y: 62, half: 150 }
 
   /** Draws it as it is some seconds after the brush first touched the paper. With `flat` everything goes in one colour, `more` broader. */
-  draw(c: CanvasRenderingContext2D, time: number, flat?: string, more = 0) {
-    if (time <= 0) return
+  draw(c: CanvasRenderingContext2D, time: number, warm = 0, flat?: string, more = 0) {
     c.save()
+    c.globalAlpha = smooth(-0.9, 0, time)
     c.lineCap = c.lineJoin = 'round'
     const age = (k: number, j: number | 'rose', first: number) => {
       const again = this.again.get(`${k}.${j}`)
@@ -102,11 +110,27 @@ export class Capital {
       outline(c)
       c.fill()
       c.stroke()
-    } else this.letter(c, time / PAINT)
+    } else if (time > 0) this.letter(c, time / PAINT)
+    this.button(c, time, warm, flat, more)
     PLANT.forEach((stem, k) => {
       const { x, y, heading } = ways[k], last = x.length - 1
-      if (stem.rose) rose(c, x[last], y[last], heading[last], stem.rose, age(k, 'rose', (time - stem.start - stem.time * 0.85) / OPEN), flat, more)
+      if (stem.rose && (k || this.again.has('0.rose'))) rose(c, x[last], y[last], heading[last], stem.rose, age(k, 'rose', (time - stem.start - stem.time * 0.85) / OPEN), flat, more)
     })
+    c.restore()
+  }
+
+  /** The button, and its flower as it goes to its place and turns into the first rose. */
+  private button(c: CanvasRenderingContext2D, time: number, warm: number, flat: string | undefined, more: number) {
+    const { x, y, heading } = ways[0], last = x.length - 1, size = PLANT[0].rose!, fifth = Math.PI * 0.4
+    const { home } = this, go = smooth(0, MORPH, time), end = heading[last] + 0.35
+    // The petal that points up goes to the nearest one of the rose, and a whole turn of the flower more.
+    const up = -Math.PI / 2, begin = up + Math.round((end - up) / fifth) * fifth - 2 * fifth, angle = begin + (end - begin) * go
+    const half = home.half * (1 + 0.07 * warm), pose = { x: home.x + (x[last] - home.x) * go, y: home.y + (y[last] - home.y) * go, half, angle: angle - up + warm * 0.25 * (1 - go), flower: half * FLOWER + (size - half * FLOWER) * go }
+    if (go < 1) drawEmblem(c, { ...home, half }, pose, Math.max(0, time) / MORPH, 1 - smooth(0.7, 0.95, go), GROWS, flat)
+    if (go === 0 || this.again.has('0.rose')) return
+    c.save()
+    c.globalAlpha *= smooth(0.3, 0.75, go)
+    rose(c, pose.x, pose.y, angle - 0.35, pose.flower, 1, flat, more, size)
     c.restore()
   }
 
@@ -268,10 +292,10 @@ function grow(c: CanvasRenderingContext2D, stem: Stem, { x, y, heading }: Way, t
   const age = (time - stem.start) / stem.time, last = x.length - 1
   if (age <= 0) return
   const reach = 1 - (1 - Math.min(1, age)) ** 1.6, tip = reach * last, end = Math.floor(tip)
-  const px = x.slice(0, end + 1), py = y.slice(0, end + 1)
+  const lx = stem.back ? x.slice().reverse() : x, ly = stem.back ? y.slice().reverse() : y, px = lx.slice(0, end + 1), py = ly.slice(0, end + 1)
   if (end < last) {
-    px.push(x[end] + (x[end + 1] - x[end]) * (tip - end))
-    py.push(y[end] + (y[end + 1] - y[end]) * (tip - end))
+    px.push(lx[end] + (lx[end + 1] - lx[end]) * (tip - end))
+    py.push(ly[end] + (ly[end + 1] - ly[end]) * (tip - end))
   }
   const [from, to] = stem.alive ?? [2, 3], colour = (at: number) => `rgb(${GILT.map((v, k) => Math.round(v + (GREEN[k] - v) * smooth(from, to, at))).join()})`
   if (flat) c.fillStyle = flat
@@ -280,9 +304,9 @@ function grow(c: CanvasRenderingContext2D, stem: Stem, { x, y, heading }: Way, t
     for (let k = 0; k <= 4; k++) g.addColorStop(k / 4, colour(k / 4))
     c.fillStyle = g
   }
-  ribbon(c, px, py, i => stem.breadth * (1 - (0.5 * i) / last) * Math.min(1, 0.25 + (tip - i) / 7) * (0.55 + 0.45 * reach) + more)
+  ribbon(c, px, py, i => stem.breadth * (1 - (0.5 * (stem.back ? last - i : i)) / last) * Math.min(1, 0.25 + (tip - i) / 7) * (0.55 + 0.45 * reach) + more)
   stem.sprouts?.forEach((sprout, j) => {
-    const [at, , , , breadth, kind] = sprout, born = stem.start + stem.time * (1 - (1 - at) ** (1 / 1.6)), young = Math.min(1, ageOf(j, (time - born) / UNFURL))
+    const [at, , , , breadth, kind] = sprout, born = stem.start + stem.time * (1 - (1 - (stem.back ? 1 - at : at)) ** (1 / 1.6)), young = Math.min(1, ageOf(j, (time - born) / UNFURL))
     if (young <= 0) return
     const g = 1 - (1 - young) ** 2.4, { x: lx, y: ly, heading: a } = shoot(sprout, { x, y, heading }, g), steps = lx.length - 1, sx = lx[steps], sy = ly[steps]
     c.fillStyle = flat ?? colour(at)
@@ -360,16 +384,16 @@ function bud(c: CanvasRenderingContext2D, x: number[], y: number[], heading: num
     ribbon(c, px, py, s => broad * Math.sin(Math.PI * (0.1 + 0.88 * (s / 10) ** 0.8)) + more)
   }
   ribbon(c, x, y, () => 5 + more)
-  drop(ROSE.bud, 0, size * 1.6, size)
-  drop(ROSE.petal, 0.12, size * 1.35, size * 0.45)
-  for (const turn of [-0.55, 0.5, 0]) drop(ROSE.sepal, turn, size * 1.05, size * 0.36)
+  drop(PAINTS.bud, 0, size * 1.6, size)
+  drop(PAINTS.petal, 0.12, size * 1.35, size * 0.45)
+  for (const turn of [-0.55, 0.5, 0]) drop(PAINTS.sepal, turn, size * 1.05, size * 0.36)
   dot(c, ex + ux * 2, ey + uy * 2, size * 0.3 + more / 2)
 }
 
 /** A wild rose: five broad petals that part from a bud, and the yellow heart. */
-function rose(c: CanvasRenderingContext2D, x: number, y: number, heading: number, size: number, open: number, flat: string | undefined, more: number) {
+function rose(c: CanvasRenderingContext2D, x: number, y: number, heading: number, size: number, open: number, flat: string | undefined, more: number, seed = size) {
   if (open <= 0) return
-  const g = 1 - (1 - Math.min(1, open)) ** 2.4, r = random(Math.round(size))
+  const g = 1 - (1 - Math.min(1, open)) ** 2.4, r = random(Math.round(seed))
   c.save()
   c.translate(x, y)
   c.rotate(heading + 0.35)
@@ -390,7 +414,7 @@ function rose(c: CanvasRenderingContext2D, x: number, y: number, heading: number
       c.stroke()
     } else {
       const shade = c.createRadialGradient(0, 0, size * 0.1, 0, 0, Math.max(size * 0.2, long))
-      ;[[0, '#c9b780'], [0.35, ROSE.fold], [0.62, ROSE.petal], [1, '#f8f2e4']].forEach(([at, colour]) => shade.addColorStop(at as number, colour as string))
+      ;[[0, '#c9b780'], [0.35, PAINTS.fold], [0.62, PAINTS.petal], [1, '#f8f2e4']].forEach(([at, colour]) => shade.addColorStop(at as number, colour as string))
       c.fillStyle = shade
       c.fill()
       c.strokeStyle = '#8f805c88'
@@ -408,11 +432,11 @@ function rose(c: CanvasRenderingContext2D, x: number, y: number, heading: number
     c.restore()
   }
   if (!flat) {
-    c.fillStyle = ROSE.heart
+    c.fillStyle = PAINTS.heart
     dot(c, 0, 0, size * 0.24 * g)
     for (let k = 0; k < 16; k++) {
       const a = k * 0.3927 + r.spread(0.2), far = size * r.range(0.24, 0.36) * g
-      c.strokeStyle = c.fillStyle = k % 3 ? '#f2c14e' : ROSE.heart
+      c.strokeStyle = c.fillStyle = k % 3 ? '#f2c14e' : PAINTS.heart
       c.lineWidth = 2
       c.beginPath()
       c.moveTo(0, 0)
@@ -420,7 +444,7 @@ function rose(c: CanvasRenderingContext2D, x: number, y: number, heading: number
       c.stroke()
       dot(c, Math.cos(a) * far, Math.sin(a) * far, size * 0.036 * g)
     }
-    c.fillStyle = ROSE.deep
+    c.fillStyle = PAINTS.deep
     dot(c, 0, 0, size * 0.075 * g)
   }
   c.restore()

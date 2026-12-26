@@ -9,6 +9,7 @@ import { drift, light, noise, wet, type N } from './materials'
 import { bankEdge } from './banks'
 import { FIELD, currentTexture } from './current'
 import { nearIris } from './irises'
+import { ripples } from './ripples'
 import { SKIRT } from './ophelia'
 
 const { time, life, water } = settings
@@ -33,7 +34,8 @@ function surface() {
   const a = texture(noise, p.mul(vec2(0.55, 1.5)).sub(vec2(drift.mul(0.55), 0)))
   const b = texture(noise, p.mul(vec2(1.25, 3.1)).sub(vec2(drift.mul(1.7), time.mul(0.004))).add(0.37))
   const c = texture(noise, p.mul(vec2(3.1, 6.3)).sub(vec2(drift.mul(4.6), time.mul(-0.006))).add(0.71))
-  const slope = a.rg.sub(0.5).add(b.rg.sub(0.5).mul(0.7)).add(c.rg.sub(0.5).mul(0.35)).mul(wake.mul(0.9).add(1)).mul(water.ripples).add(ring)
+  const rings = ripples(place)
+  const slope = a.rg.sub(0.5).add(b.rg.sub(0.5).mul(0.7)).add(c.rg.sub(0.5).mul(0.35)).mul(wake.mul(0.9).add(1)).mul(water.ripples).add(ring).add(rings.slope.mul(0.7))
   const normal = vec3(slope.x.negate(), 1.6, slope.y.negate()).normalize()
   const view = cameraPosition.sub(positionWorld).normalize()
 
@@ -66,6 +68,8 @@ function surface() {
 
   const material = new MeshBasicNodeMaterial({ transparent: true })
   const open: N = mix((behind as N).rgb, (mirror as N).rgb, fresnel.mul(shaded)).add(vec3(0.8, 0.82, 0.78).mul(glint.add(streaks)))
+    // The rings of what falls catch the sky on one side and the shade of the bank on the other.
+    .mul(rings.height.mul(0.6).add(1)).add(vec3(0.62, 0.68, 0.6).mul(rings.height.max(0).mul(0.21)))
   material.colorNode = mix(open, vec3(0.5, 0.52, 0.45), foam)
   // Small faces: a pair of huge ones that pass behind the camera lose their depth from some heights.
   const mesh = new Mesh(new PlaneGeometry(14, 7, 56, 28), material)

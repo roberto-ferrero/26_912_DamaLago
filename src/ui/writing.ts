@@ -1,5 +1,5 @@
 import { random, smooth } from '../random'
-import { CAPITAL, Capital, GROWN } from './capital'
+import { CAPITAL, Capital, GROWN, ROSE } from './capital'
 import { write, type Row, type Stroke } from './hand'
 
 /** The queen tells of the death of Ophelia: Hamlet, act IV, scene VII. The S that opens it is the great capital. */
@@ -16,10 +16,14 @@ const BESIDE = 2
 /** Edited live from the control panel. */
 export const script = { on: true, speed: 1, size: 1, ink: '#fbf6ea', shadow: 0.6, falls: 1 }
 
-/** In seconds: before the capital, and between its last petal and the first word. */
-const BEFORE = 1.2, BREATH = 0.1
+/** In seconds: before the button shows, from the click to the first word, and what the whole text stays. */
+const BEFORE = 1.8, WORDS = 1.5, HOLD = 30
+/** How many times faster everything is undone: the words, and then the capital. */
+const BACK = 3, GATHER = 1.5
+/** Side of the button, in heights of an x, and the least it may have in pixels, for a finger. */
+const BUTTON = 4.6, LEAST = 46
 /** Seconds from the last petal to the first leaf that falls, and from one to the next. */
-const FIRST = 7, NEXT = [7, 14] as const
+const FIRST = 7, NEXT = [7, 14] as const, LAST = 7
 /** Speed of the pen, in heights of an x per second, and what it takes to lift it and carry it elsewhere. */
 const PEN = 32, LIFT = 0.03, CARRY = 0.014, LONGEST_CARRY = 0.3
 /** Ink that a dip of the quill holds, in the same heights. It comes out thick, and thins little by little. */
@@ -31,7 +35,10 @@ const SMALL = 1 / 4, REACH = 0.42, BLUR = 0.34, DARK = '#000'
 
 interface Move { stroke: Stroke; x: number; y: number; start: number; times: number[]; ink: number }
 
-/** The text over the scene: first a capital that is painted while its plant grows, and then the lines, written with a quill. All of it stays. */
+/**
+ * The text over the scene. It waits folded in a button with a flower. When it is pressed, the flower becomes a rose of the great
+ * capital, whose plant grows while the lines are written with a quill. After a while all of it is undone, back to the button.
+ */
 export class Writing {
   private paper = document.createElement('canvas')
   private shade = document.createElement('canvas')
@@ -44,6 +51,11 @@ export class Writing {
   private rows?: Row[]
   private moves: Move[] = []
   private time = -BEFORE
+  /** Folded in the button; being written, or whole; or on its way back. */
+  private state: 'folded' | 'open' | 'folding' = 'folded'
+  private button = document.createElement('button')
+  /** From 0 to 1, how much the button feels the pointer. */
+  private warm = 0
   /** Movement and point that the pen has reached. */
   private move = 0
   private point = 0
@@ -67,6 +79,12 @@ export class Writing {
     this.paper.setAttribute('role', 'img')
     this.paper.setAttribute('aria-label', `S${LINES.join(' ')}`)
     this.paper.lang = 'es'
+    this.button.type = 'button'
+    this.button.id = 'unfold'
+    this.button.title = 'What the queen said of Ophelia'
+    this.button.setAttribute('aria-label', this.button.title)
+    this.button.onclick = () => this.open()
+    stage.append(this.button)
   }
 
   private get sheets() { return [this.under, this.shade, this.initial, this.paper, this.wet] }
@@ -80,17 +98,48 @@ export class Writing {
   /** Begins again. */
   restart() {
     script.on = true
-    this.time = -0.3
     this.look = ''
+    this.open()
+  }
+
+  private open() {
+    this.state = 'open'
+    this.time = 0
     this.wait = FIRST
+    this.capital.clear()
+    this.settled = false
+  }
+
+  private fold() {
+    this.state = 'folding'
+    this.time = Math.min(this.time, this.length)
+    // What fell has long grown again.
     this.capital.clear()
   }
 
   step(delta: number) {
     for (const canvas of this.sheets) canvas.hidden = !script.on
+    this.button.hidden = !script.on || this.state !== 'folded'
+    this.paper.ariaHidden = String(this.state === 'folded')
     if (!script.on) return
-    this.time += delta * (this.time > 0 ? script.speed : 1)
-    if (this.time > GROWN && (this.wait -= delta * script.falls) < 0) {
+    if (this.state === 'folded') {
+      const warm = this.button.matches(':hover, :focus-visible') ? 1 : 0
+      if (this.time < 0 || Math.abs(this.warm - warm) > 0.002) this.settled = false
+      this.time = Math.min(0, this.time + delta)
+      this.warm += (warm - this.warm) * (1 - Math.exp(-delta * 9))
+    } else if (this.state === 'open') {
+      const { length } = this
+      this.time += delta * (this.time < length ? script.speed : 1)
+      if (this.time > length + HOLD) this.fold()
+    } else {
+      this.time = Math.max(0, this.time - delta * script.speed * (this.time > GROWN ? BACK : GATHER))
+      if (this.time === 0) {
+        this.state = 'folded'
+        this.warm = 0
+        this.settled = false
+      }
+    }
+    if (this.state === 'open' && this.time > GROWN && this.time < this.length + HOLD - LAST && (this.wait -= delta * script.falls) < 0) {
       this.wait = this.chance.range(...NEXT)
       this.shed(this.chance.next())
     }
@@ -108,6 +157,7 @@ export class Writing {
   /** For checking: how it is some seconds after it was begun. */
   still(time: number) {
     this.restart()
+    this.warm = 0
     this.time = time
     this.draw()
     return this.length
@@ -120,29 +170,81 @@ export class Writing {
       this.lay(w, h)
     }
     this.shade.style.opacity = this.under.style.opacity = String(script.shadow)
-    if (!this.settled) {
-      this.settled = !this.capital.stirs(this.time)
+    const stirs = this.capital.stirs(this.time)
+    if (!this.settled || stirs) {
+      this.settled = !stirs
       for (const canvas of [this.initial, this.under]) {
         const c = canvas.getContext('2d')!
         c.save()
         c.resetTransform()
         c.clearRect(0, 0, canvas.width, canvas.height)
         c.restore()
-        if (canvas === this.under) this.capital.draw(c, this.time, DARK, (REACH * CAPITAL.height) / TALL)
-        else this.capital.draw(c, this.time)
+        if (canvas === this.under) this.capital.draw(c, this.time, this.warm, DARK, (REACH * CAPITAL.height) / TALL)
+        else this.capital.draw(c, this.time, this.warm)
       }
     }
+    this.write()
+    if (this.state !== 'open') this.unwrite()
+  }
+
+  /** Takes the pen to where it is at this time. */
+  private write() {
     while (this.move < this.moves.length) {
       const m = this.moves[this.move]
       if (this.time < m.start) return
       let to = this.point
       while (to < m.times.length - 1 && m.start + m.times[to + 1] <= this.time) to++
-      if (to > this.point) this.trace(m, this.point, to, to === m.times.length - 1)
+      if (to > this.point) this.trace(m, to, to === m.times.length - 1)
       this.point = to
       if (to < m.times.length - 1) return
       this.move++
       this.point = 0
     }
+  }
+
+  /** Takes it back, over its own strokes. */
+  private unwrite() {
+    for (;;) {
+      const m = this.moves[this.move]
+      if (m && this.point > 0) {
+        let to = this.point
+        while (to > 0 && m.start + m.times[to] > this.time) to--
+        if (to < this.point) {
+          this.point = to
+          this.trace(m, to, false, true)
+        }
+        if (to > 0) return
+      }
+      const before = this.moves[this.move - 1]
+      if (!before || before.start + before.times[before.times.length - 1] <= this.time) return
+      // The last stroke that was dry is wet again: it leaves the paper, and the pen goes to its end.
+      this.move--
+      this.point = before.times.length - 1
+      this.clear(this.paper.getContext('2d')!, before, 0)
+      this.trace(before, this.point, false)
+    }
+  }
+
+  /** Leaves the room of a stroke as it was before it was made. */
+  private clear(c: CanvasRenderingContext2D, m: Move, more: number) {
+    const [x, y, w, h] = this.box(m, more)
+    c.save()
+    c.beginPath()
+    c.rect(x, y, w, h)
+    c.clip()
+    c.clearRect(x, y, w, h)
+    for (let k = 0; k < this.move; k++) {
+      const [a, b, e, f] = this.box(this.moves[k], more)
+      if (a < x + w && a + e > x && b < y + h && b + f > y) this.fill(c, this.moves[k], this.moves[k].times.length - 1, more)
+    }
+    c.restore()
+  }
+
+  /** The room that a stroke takes, drawn so much broader. */
+  private box({ stroke, x, y }: Move, more: number): [number, number, number, number] {
+    const { unit } = this, room = 0.35 * unit + more / 2, xs = stroke.x, ys = stroke.y
+    const left = Math.min(...xs) * unit - room, right = Math.max(...xs) * unit + room, low = Math.min(...ys) * unit - room, high = Math.max(...ys) * unit + room
+    return [x + left, y - high, right - left, high - low]
   }
 
   /** Chooses the size for the screen, and plans every movement of the pen. */
@@ -160,7 +262,7 @@ export class Writing {
     this.moves = []
     this.move = this.point = 0
     this.settled = false
-    let clock = GROWN + BREATH, spent = 0, px = left, py = first
+    let clock = WORDS, spent = 0, px = left, py = first
     rows.forEach((row, i) => {
       const x = left + (i < BESIDE ? beside : 0), y = first + i * LEADING * unit
       for (const stroke of row.strokes) {
@@ -174,11 +276,15 @@ export class Writing {
         py = y - stroke.y[last] * unit
       }
     })
+    // The button stands where its flower is going to be.
+    const half = Math.max(LEAST, BUTTON * unit) / 2, bx = Math.max(left + ROSE.x * scale, half + 0.6 * unit), by = Math.max(top + ROSE.y * scale, half + 0.6 * unit)
+    this.capital.home = { x: (bx - left) / scale, y: (by - top) / scale, half: half / scale }
+    Object.assign(this.button.style, { left: `${bx - half}px`, top: `${by - half}px`, width: `${2 * half}px`, height: `${2 * half}px` })
     // Twice as fine as the screen, so that the edges of the ink are soft.
     const fine = devicePixelRatio < 2 ? Math.min(3, 2 * devicePixelRatio) : Math.min(3, devicePixelRatio), tall = Math.ceil(Math.min(h, first + (LINES.length - 1) * LEADING * unit + 3 * unit))
     this.shade.style.filter = this.under.style.filter = `blur(${(BLUR * unit).toFixed(1)}px)`
     // The leaves go out of the square of the capital on every side.
-    const spare = 0.3 * CAPITAL.width * scale, side = Math.ceil(CAPITAL.width * scale + 2 * spare), high = Math.ceil(CAPITAL.height * scale + 2 * spare)
+    const spare = 0.55 * CAPITAL.width * scale, side = Math.ceil(CAPITAL.width * scale + 2 * spare), high = Math.ceil(CAPITAL.height * scale + 2 * spare)
     for (const [canvas, k] of [[this.paper, fine], [this.wet, fine], [this.shade, SMALL]] as const) size(canvas, 0, 0, w, tall, k)
     for (const [canvas, k] of [[this.initial, fine], [this.under, SMALL]] as const) {
       const c = size(canvas, left - spare, top - spare, side, high, k)
@@ -187,39 +293,39 @@ export class Writing {
     }
   }
 
-  /** The stroke goes whole each time, as one shape: made of pieces, the soft edges of each would add up to a hard one. */
-  private trace(m: Move, from: number, to: number, done: boolean) {
-    const { stroke, x, y } = m, { unit } = this, shade = this.shade.getContext('2d')!, wet = this.wet.getContext('2d')!
-    const px = (i: number) => x + stroke.x[i] * unit, py = (i: number) => y - stroke.y[i] * unit
-    const half = (i: number) => {
-      const spent = ((m.ink + (stroke.length * i) / stroke.x.length) % DIP) / DIP
-      return Math.max(0.55, (stroke.width[i] * (1.22 - 0.3 * spent ** 0.6) * unit) / 2)
-    }
-    shade.strokeStyle = DARK
-    for (let i = from + 1; i <= to; i++) {
-      shade.lineWidth = 2 * half(i) + REACH * unit
-      shade.beginPath()
-      shade.moveTo(px(i - 1), py(i - 1))
-      shade.lineTo(px(i), py(i))
-      shade.stroke()
-    }
-    // Only the room of this stroke: the sheet is large.
-    const left = Math.min(...stroke.x) - 0.5, right = Math.max(...stroke.x) + 0.5, low = Math.min(...stroke.y) - 0.5, high = Math.max(...stroke.y) + 0.5
-    wet.clearRect(x + left * unit, y - high * unit, (right - left) * unit, (high - low) * unit)
-    const c = done ? this.paper.getContext('2d')! : wet
-    c.fillStyle = script.ink
+  /** Shows a stroke up to a point: on the paper if it is `done`, and by itself until then. Its shadow only has to be made again on the way `back`. */
+  private trace(m: Move, to: number, done: boolean, back = false) {
+    const shade = this.shade.getContext('2d')!, wet = this.wet.getContext('2d')!, more = REACH * this.unit
+    wet.clearRect(...this.box(m, 0))
+    if (back) this.clear(shade, m, more)
+    // Not even the first touch of the pen is left.
+    if (back && to === 0) return
+    this.fill(shade, m, to, more)
+    this.fill(done ? this.paper.getContext('2d')! : wet, m, to, 0)
+  }
+
+  /** The stroke goes whole, as one shape: made of pieces, the soft edges of each would add up to a hard one. */
+  private fill(c: CanvasRenderingContext2D, m: Move, to: number, more: number) {
+    const { stroke, x, y } = m, { unit } = this
+    c.fillStyle = more ? DARK : script.ink
     c.beginPath()
+    let ax = 0, ay = 0, a = 0
     for (let i = 0; i <= to; i++) {
-      const bx = px(i), by = py(i), b = half(i)
+      const spent = ((m.ink + (stroke.length * i) / stroke.x.length) % DIP) / DIP, b = Math.max(0.55, (stroke.width[i] * (1.22 - 0.3 * spent ** 0.6) * unit) / 2) + more / 2
+      const bx = x + stroke.x[i] * unit, by = y - stroke.y[i] * unit
       c.moveTo(bx + b, by)
       c.arc(bx, by, b, 0, Math.PI * 2)
-      if (!i) continue
-      const ax = px(i - 1), ay = py(i - 1), a = half(i - 1), long = Math.hypot(bx - ax, by - ay) || 1, nx = (by - ay) / long, ny = (ax - bx) / long
-      c.moveTo(ax + nx * a, ay + ny * a)
-      c.lineTo(bx + nx * b, by + ny * b)
-      c.lineTo(bx - nx * b, by - ny * b)
-      c.lineTo(ax - nx * a, ay - ny * a)
-      c.closePath()
+      if (i) {
+        const long = Math.hypot(bx - ax, by - ay) || 1, nx = (by - ay) / long, ny = (ax - bx) / long
+        c.moveTo(ax + nx * a, ay + ny * a)
+        c.lineTo(bx + nx * b, by + ny * b)
+        c.lineTo(bx - nx * b, by - ny * b)
+        c.lineTo(ax - nx * a, ay - ny * a)
+        c.closePath()
+      }
+      ax = bx
+      ay = by
+      a = b
     }
     c.fill()
   }

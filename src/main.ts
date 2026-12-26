@@ -11,6 +11,7 @@ import { crowds, showAll } from './scene/crowds'
 import { dragonflies } from './scene/dragonflies'
 import { Drifters } from './scene/drifters'
 import { Fallen } from './scene/fallen'
+import { touch, widen } from './scene/ripples'
 import { flowers } from './scene/flowers'
 import { ophelia3d } from './scene/ophelia'
 import { above, river } from './scene/river'
@@ -117,7 +118,7 @@ async function start() {
         }
         picture.render(rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality, writing, fallen
+      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality, writing, fallen, touch, widen
     })
     return
   }
@@ -183,6 +184,7 @@ async function start() {
     animate(clock)
     const camera = free.step(delta), start = performance.now()
     eye = camera
+    widen(delta * tempo.now)
     fallen.update(delta * tempo.now)
     showAll(camera !== rig.camera || uncounted())
     picture.render(camera)

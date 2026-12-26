@@ -4,6 +4,7 @@ import { random, smooth } from '../random'
 import { settings } from '../settings'
 import { build } from './geometry'
 import { painted } from './materials'
+import { touch } from './ripples'
 
 const PETALS = 26, SPECKS = 90
 const LEFT = -3.2, RIGHT = 3.2
@@ -14,7 +15,7 @@ const petal = () => build(
   [0, 1, 3, 0, 3, 2, 1, 4, 3, 3, 5, 2, 4, 6, 3, 3, 6, 5]
 )
 
-interface Petal { from: Vector3; lane: number; fall: number; period: number; offset: number; size: number; spin: number }
+interface Petal { from: Vector3; lane: number; fall: number; period: number; offset: number; size: number; spin: number; aloft?: boolean }
 interface Speck { x: number; lane: number; pace: number; size: number; turn: number }
 
 /** Things that stand in the way of the current: the leaf rosettes of the foreground, x, z and radius. */
@@ -83,6 +84,9 @@ export class Drifters {
       const tumble = (1 - down) * 1.3
       this.q.setFromEuler(this.e.set(tumble * Math.sin(t * 3.1), t * f.spin * (afloat ? 0.25 : 1) + i, tumble * Math.cos(t * 2.6)))
       const shown = i < amount * PETALS ? smooth(0, 0.5, t) * smooth(f.period, f.period - 1.5, t) * life : 0
+      // The last one to land makes its rings, smaller than those of a leaf.
+      if (f.aloft && down === 1 && shown) touch(x, this.p.z, 0.45)
+      f.aloft = down < 1
       this.mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s.setScalar(f.size * shown)))
     })
     this.specks.forEach((f, i) => {

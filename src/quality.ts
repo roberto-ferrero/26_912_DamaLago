@@ -26,6 +26,9 @@ export class Quality {
 
   constructor(private renderer: WebGPURenderer, private picture: Picture, private resize: () => void) {}
 
+  /** How it is told to people: 9/9 is the finest. */
+  get label() { return `${LEVELS.length - this.level}/${LEVELS.length}` }
+
   get pixels() { return LEVELS[this.level][0] * 1e6 }
 
   /** What a level asks of the card, more or less. No screen is given more pixels than it has. */

@@ -11,7 +11,7 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   const { water, air, strokes } = settings
 
   const speed = gui.addFolder('Performance')
-  speed.add(quality, 'mode', { Automatic: 'auto', Maximum: 0, High: 2, Medium: 4, Light: 6, Lightest: 8 }).name('Quality').onChange((mode: 'auto' | number) => quality.choose(mode))
+  speed.add(quality, 'mode', { Automatic: 'auto', 'Maximum (9/9)': 0, 'High (7/9)': 2, 'Medium (5/9)': 4, 'Light (3/9)': 6, 'Lightest (1/9)': 8 }).name('Quality').onChange((mode: 'auto' | number) => quality.choose(mode))
   speed.add({ get size() { const c = document.getElementById('scene') as HTMLCanvasElement; return `${c.width} × ${c.height}` } }, 'size').name('Resolution').disable().listen()
 
   const camera = gui.addFolder('Camera')

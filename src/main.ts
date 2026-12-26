@@ -156,7 +156,7 @@ async function start() {
     picture.render(rig.camera)
   })
   settings.mood.value = 0
-  const count = createVitals(byId('vitals'), backend)
+  const count = createVitals(byId('vitals'), backend, () => quality.label)
   let first = true, dirty = true
   addEventListener('resize', () => { dirty = true })
   let clock = 0, last = performance.now()

@@ -19,6 +19,7 @@ import { createPanel } from './ui/panel'
 import { createStructure } from './ui/structure'
 import { Sound } from './ui/sound'
 import { createVitals } from './ui/vitals'
+import { Writing } from './ui/writing'
 
 const query = new URLSearchParams(location.search)
 const stage = document.getElementById('stage')!
@@ -81,6 +82,7 @@ async function start() {
   const backend = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL 2'
   document.documentElement.dataset.backend = backend
 
+  const writing = new Writing(stage)
   if (query.has('still')) {
     // Single frames on demand, used to check the framing against the painting.
     const pose = (time: number, yaw: number, pitch: number) => {
@@ -109,7 +111,7 @@ async function start() {
         }
         picture.render(rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality
+      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality, writing
     })
     return
   }
@@ -123,7 +125,7 @@ async function start() {
     }
     panel.controllersRecursive().forEach(c => c.updateDisplay())
   }
-  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam }, structure, quality, backend)
+  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam, write: () => writing.restart() }, structure, quality, backend)
   byId<HTMLButtonElement>('home').onclick = () => roam(false)
   const toggle = byId<HTMLButtonElement>('togglePanel')
   const showPanel = (on: boolean) => {
@@ -179,6 +181,7 @@ async function start() {
     if (!opening()) {
       count(now)
       quality.watch(delta, start)
+      writing.step(delta)
     }
     if (first) {
       first = false

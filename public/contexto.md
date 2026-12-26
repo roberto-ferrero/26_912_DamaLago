@@ -60,6 +60,10 @@ Un cuadro detiene el tiempo. Aquí el tiempo vuelve a correr, pero la historia n
 - **La luz** se cuela entre las ramas, sobre una bruma ligera. Dos libélulas vuelan cerca del agua.
 - **La mirada** es la del visitante. Al mover el puntero, el punto de vista se desplaza con suavidad y descubre el volumen de lo que siempre se ha visto plano.
 
+### Las palabras de la reina
+
+Cuando el marco termina de abrirse, una pluma invisible escribe sobre Ofelia el relato de Gertrudis, línea a línea; cada una se desvanece antes de que empiece la siguiente. La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «s» larga dentro de las palabras, la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
+
 ### Sigue siendo pintura
 
 La intención no es convertir el cuadro en una escena realista, sino entrar en él sin que deje de ser un cuadro. Los colores salen del original, y toda la imagen se vuelve a pintar en cada instante con pinceladas que siguen la forma de las cosas: largas en el agua y los lirios, cortas en el follaje y las flores. El rostro de Ofelia conserva la pintura de Millais sobre un volumen modelado para recibirla.

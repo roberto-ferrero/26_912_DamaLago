@@ -62,9 +62,9 @@ Un cuadro detiene el tiempo. Aquí el tiempo vuelve a correr, pero la historia n
 
 ### Las palabras de la reina
 
-Cuando el marco termina de abrirse, en la orilla oscura espera un pequeño emblema: una flor dorada en su recuadro. Al pulsarlo se descompone. La flor se convierte en una rosa silvestre, como las que Millais pintó sobre el agua, y de ella baja un tallo que se enreda en una gran «S» de oro y se vuelve voluta, como en las capitulares de los libros antiguos. Mientras tanto, una pluma invisible escribe a su lado, trazo a trazo, el relato de Gertrudis. De vez en cuando, una hoja o una rosa se suelta de la capitular, cae al río, abre unas ondas y se aleja con la corriente, y en su lugar brota otra. Medio minuto después de la última palabra, la pluma deshace su camino, la planta se recoge y todo vuelve al emblema, listo para empezar otra vez.
+Cuando el marco termina de abrirse, en la orilla oscura espera un pequeño emblema: una flor dorada en su recuadro. Al pulsarlo se descompone. La flor se convierte en una rosa silvestre, como las que Millais pintó sobre el agua, y de ella baja un tallo que se enreda en una gran «S» de oro y se vuelve voluta, como en las capitulares de los libros antiguos. Mientras tanto, una pluma invisible escribe a su lado, trazo a trazo, el relato de Gertrudis. De vez en cuando, una hoja o una rosa se suelta de la capitular, cae al río, abre unas ondas y se aleja con la corriente, y en su lugar brota otra. El texto se queda mientras el cursor esté cerca. Medio minuto después de que se aleje, o al pulsar la «S», cinco plumas desandan sus trazos a la vez, una por línea, la planta se recoge y todo vuelve al emblema, listo para empezar otra vez.
 
-La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «s» larga dentro de las palabras, la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
+La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma, con la «d» que se inclina hacia atrás y la «h» que baja por debajo del renglón.
 
 ### Sigue siendo pintura
 

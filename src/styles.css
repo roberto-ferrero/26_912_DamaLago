@@ -29,6 +29,9 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #scene { display: block; width: 100%; height: 100%; touch-action: none; }
 /* Lines of Hamlet, written over the scene. */
 .writing { position: absolute; pointer-events: none; }
+/* The great capital, when a press would put the text away. */
+.writing.initial { transition: filter .35s; }
+.writing.lit { filter: brightness(1.14); }
 /* Its picture is on the canvas under it. */
 #unfold { position: absolute; padding: 0; border-radius: 2px; }
 /* Help of the free camera. */

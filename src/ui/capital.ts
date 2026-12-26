@@ -89,6 +89,8 @@ export class Capital {
   private gold = document.createElement('canvas')
   private sheet = document.createElement('canvas')
   private made = ''
+  /** The clock by which what fell grows again. It never goes back. */
+  now = 0
   /** The button that it comes from, on the same sheet. */
   home = { x: 22, y: 62, half: 150 }
 
@@ -99,7 +101,7 @@ export class Capital {
     c.lineCap = c.lineJoin = 'round'
     const age = (k: number, j: number | 'rose', first: number) => {
       const again = this.again.get(`${k}.${j}`)
-      return again === undefined ? first : (time - again) / REGROW
+      return again === undefined ? first : (this.now - again) / REGROW
     }
     PLANT.forEach((stem, k) => grow(c, stem, ways[k], time, (j, first) => age(k, j, first), flat, more))
     if (flat) {
@@ -110,7 +112,12 @@ export class Capital {
       outline(c)
       c.fill()
       c.stroke()
-    } else if (time > 0) this.letter(c, time / PAINT)
+    } else if (time > 0) {
+      c.save()
+      c.globalAlpha *= smooth(0, 0.3, time)
+      this.letter(c, time / PAINT)
+      c.restore()
+    }
     this.button(c, time, warm, flat, more)
     PLANT.forEach((stem, k) => {
       const { x, y, heading } = ways[k], last = x.length - 1
@@ -141,12 +148,13 @@ export class Capital {
 
   /** Whether anything is growing. */
   stirs(time: number) {
-    return time < GROWN || [...this.again.values()].some(from => time < from + REGROW + 0.1)
+    for (const [name, from] of this.again) if (this.now > from + REGROW + 0.1) this.again.delete(name)
+    return time < GROWN || this.again.size > 0
   }
 
   /** Lets go of a leaf or a rose, and draws it by itself. It returns where its middle was and the side of the picture, on the sheet of the capital. */
-  shed(time: number, chance: number, picture: HTMLCanvasElement) {
-    const roses = chance < 0.35, all = PIECES.filter(p => (p.sprout === undefined) === roses && !this.last.includes(nameOf(p)) && time > (this.again.get(nameOf(p)) ?? 0) + REGROW)
+  shed(chance: number, picture: HTMLCanvasElement) {
+    const roses = chance < 0.35, all = PIECES.filter(p => (p.sprout === undefined) === roses && !this.last.includes(nameOf(p)) && !this.again.has(nameOf(p)))
     if (!all.length) return
     const piece = all[Math.floor(((chance * 97) % 1) * all.length)], stem = PLANT[piece.stem], way = ways[piece.stem], end = way.x.length - 1
     let x = way.x[end], y = way.y[end], side = (stem.rose ?? 0) * 2.3, draw = (c: CanvasRenderingContext2D) => rose(c, x, y, way.heading[end], stem.rose!, 1, undefined, 0)
@@ -163,7 +171,7 @@ export class Capital {
     c.setTransform(k, 0, 0, k, -(x - side / 2) * k, -(y - side / 2) * k)
     c.lineCap = c.lineJoin = 'round'
     draw(c)
-    this.again.set(nameOf(piece), time + BARE)
+    this.again.set(nameOf(piece), this.now + BARE)
     // None of the last few falls again.
     this.last = [...this.last, nameOf(piece)].slice(-5)
     return { x, y, side, leaf: piece.sprout !== undefined }

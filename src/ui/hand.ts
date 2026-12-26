@@ -2,7 +2,7 @@ import { random } from '../random'
 
 /**
  * English secretary hand, as Shakespeare and the clerks of his time wrote it. Every letter is the path of the pen,
- * in the order in which its strokes were made: the shaft of a long s before its head, the upright of a c before
+ * in the order in which its strokes were made: the shaft of an f before its head, the upright of a c before
  * its top, the lower curve of an e before the upper one, the bowl of a d before the stem that leans back over it.
  *
  * Units: 1 is the height of an x and the line is at 0, with y upwards. A third value of 1 marks a sharp turn.
@@ -146,16 +146,18 @@ const LETTERS: Record<string, readonly Letter[]> = {
   r$: [
     { width: 0.76, from: true, strokes: [[[0, 0.7], [0.16, 1, 1], [0.1, 0.03, 1], [0.24, 0.62], [0.46, 1.02], [0.72, 0.84], [1.06, 1.06], [1.4, 1.5], [1.32, 1.66]]] }
   ],
-  // The long s of the middle of words.
+  // Of the small s, open and with both its bends well turned. The long one, as tall as an f, was hard to read.
   s: [
-    { width: 0.46, heavy: 0, strokes: [[[0.33, 1.6], [0.2, 0.7], [0.06, -0.3], [-0.1, -0.9]], [[0.32, 1.5], [0.5, 1.94], [0.72, 2], [0.86, 1.78]]] },
-    { width: 0.46, heavy: 0, strokes: [[[0.38, 1.64], [0.2, 0.6], [0.02, -0.4], [-0.2, -1]], [[0.36, 1.52], [0.56, 1.92], [0.8, 1.84]]] }
+    { width: 0.72, strokes: [[[0.66, 0.9], [0.46, 1.16], [0.14, 1.02], [0.14, 0.72], [0.44, 0.48], [0.54, 0.18], [0.28, -0.04], [-0.06, 0.12]]] },
+    // Its head flies a little, and its tail curls.
+    { width: 0.74, strokes: [[[0.84, 1.04], [0.58, 1.24], [0.2, 1.1], [0.12, 0.78], [0.42, 0.52], [0.52, 0.18], [0.22, -0.06], [-0.1, 0.08], [0, 0.26]]] },
+    { width: 0.7, strokes: [[[0.58, 0.84], [0.5, 1.1], [0.22, 1.12], [0.08, 0.84], [0.3, 0.58], [0.54, 0.32], [0.4, 0], [0.06, -0.02], [-0.08, 0.2]]] }
   ],
-  // The one that opens a word is its sister, a little shorter still.
+  // The one that opens a word is its sister, a little larger.
   's^': [
-    { width: 0.54, heavy: 0, strokes: [[[0.32, 1.42], [0.22, 0.7], [0.12, -0.1], [-0.02, -0.6]], [[0.31, 1.34], [0.48, 1.74], [0.72, 1.8], [0.88, 1.58]]] },
-    { width: 0.52, heavy: 0, strokes: [[[0.36, 1.46], [0.22, 0.6], [0.08, -0.2], [-0.1, -0.68]], [[0.34, 1.36], [0.54, 1.72], [0.78, 1.66]]] },
-    { width: 0.56, heavy: 0, strokes: [[[0.3, 1.38], [0.22, 0.66], [0.1, -0.16], [-0.12, -0.56], [-0.26, -0.46]], [[0.29, 1.3], [0.46, 1.68], [0.74, 1.84], [0.96, 1.66], [0.9, 1.5]]] }
+    { width: 0.76, strokes: [[[0.82, 1.14], [0.58, 1.44], [0.18, 1.28], [0.14, 0.88], [0.5, 0.58], [0.62, 0.2], [0.3, -0.08], [-0.1, 0.1]]] },
+    { width: 0.78, strokes: [[[1, 1.3], [0.7, 1.5], [0.26, 1.36], [0.12, 0.96], [0.48, 0.62], [0.62, 0.22], [0.26, -0.1], [-0.16, 0.06], [-0.04, 0.3]]] },
+    { width: 0.74, strokes: [[[0.7, 1.04], [0.62, 1.36], [0.28, 1.4], [0.1, 1.04], [0.36, 0.72], [0.64, 0.4], [0.46, 0], [0.04, -0.06], [-0.14, 0.22]]] }
   ],
   // The small s that ends words, closed below and with its head flying off.
   s$: [

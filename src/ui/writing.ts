@@ -10,13 +10,19 @@ const LINES = [
   'como si fuera incapaz de comprender su propia desgracia.'
 ]
 
-/** Edited live from the control panel. */
-export const script = { on: true, speed: 1, size: 1, height: 0.44, ink: '#f4ecd6' }
+/** Edited live from the control panel. `height` goes from the head of Ophelia, at 0, to the upper edge, at 1. */
+export const script = { on: true, speed: 1, size: 1, height: 0.62, ink: '#f4ecd6' }
 
 /** In seconds: before the first line, a line at rest once written, its fading, and until the next one. */
 const BEFORE = 2.2, REST = 1.9, FADE = 1.7, BETWEEN = 0.45
 /** Speed of the pen, in heights of an x per second, and what it takes to lift it and carry it elsewhere. */
 const PEN = 27, LIFT = 0.035, CARRY = 0.018, LONGEST_CARRY = 0.22
+/** Top of her head: below the middle of the screen, in widths of the painting. */
+const HEAD = 0.0175
+/** How far a line rises while it fades, to leave its place to the next one, in the same heights. */
+const RISE = 2.6
+/** Room under the last row for tails and flourishes. */
+const TAILS = 2.4
 /** Ink that a dip of the quill holds, in the same heights: it goes pale little by little. */
 const DIP = 62
 /** Heights of an x between two rows, when a line does not fit in one. */
@@ -34,6 +40,7 @@ export class Writing {
   private line = 0
   private time = -BEFORE
   private length = 0
+  private longest = 0
   private unit = 0
   /** Movement and point that the pen has reached. */
   private move = 0
@@ -91,6 +98,8 @@ export class Writing {
       this.lay(w, h)
     }
     const faded = 1 - smooth(this.length + REST, this.length + REST + FADE, this.time)
+    const risen = this.length + REST - 0.25, up = smooth(risen, risen + FADE * 1.25, this.time) * RISE * this.unit
+    this.paper.style.transform = this.shade.style.transform = up ? `translateY(${-up.toFixed(2)}px)` : ''
     this.paper.style.opacity = String(faded)
     this.shade.style.opacity = String(faded * 0.62)
     while (this.move < this.moves.length) {
@@ -108,26 +117,28 @@ export class Writing {
 
   /** Chooses the size for the screen, and plans every movement of the pen. */
   private lay(w: number, h: number) {
-    const seeds = LINES.map((_, i) => 7 + i * 13), text = LINES[this.line], seed = seeds[this.line]
-    const room = w * (w < h ? 0.86 : 0.74), longest = Math.max(...LINES.map((line, i) => write(line, seeds[i]).width))
+    const text = LINES[this.line], seed = seedOf(this.line)
+    const room = w * (w < h ? 0.86 : 0.74), longest = (this.longest ||= Math.max(...LINES.map((line, i) => write(line, seedOf(i)).width)))
+    const last = this.line === LINES.length - 1
     // All the lines are written at one size; on narrow screens the long ones take several rows.
     const unit = Math.max(room / longest, Math.min(17, h / 22)) * script.size, most = Math.max(room / unit, 12)
     const rows: Row[] = []
     let row = ''
-    for (const word of text.split(' ')) {
+    for (const word of write(text, seed).width <= most ? [text] : text.split(' ')) {
       const longer = row ? `${row} ${word}` : word
       if (row && write(longer, seed).width > most) {
         rows.push(write(row, seed + rows.length))
         row = word
       } else row = longer
     }
-    rows.push(write(row, seed + rows.length))
+    rows.push(write(row, seed + rows.length, last))
 
     this.unit = unit
     this.moves = []
     this.move = this.point = 0
-    // The last row is always at the same height, just over Ophelia.
-    const tall = Math.ceil(((rows.length - 1) * LEADING + 5.2) * unit), top = tall - 1.8 * unit - (rows.length - 1) * LEADING * unit
+    const block = (rows.length - 1) * LEADING, tall = Math.ceil((block + 3.6 + TAILS) * unit), top = tall - TAILS * unit - (rows.length - 1) * LEADING * unit
+    // Where the last row stands. On narrow screens the first one must still fit under the edge.
+    const line = Math.max((h / 2 + HEAD * w) * (1 - script.height), (block + 3) * unit)
     let clock = 0, spent = 0, px = 0, py = 0
     rows.forEach((row, i) => {
       const x = (w - row.width * unit) / 2, y = top + i * LEADING * unit
@@ -149,7 +160,7 @@ export class Writing {
       // Setting the size also wipes it clean.
       canvas.width = Math.ceil(w * k)
       canvas.height = Math.ceil(tall * k)
-      canvas.style.top = `${Math.round(h * script.height - tall + 1.8 * unit)}px`
+      canvas.style.top = `${Math.round(line - tall + TAILS * unit)}px`
       canvas.style.height = `${tall}px`
       const c = canvas.getContext('2d')!
       c.setTransform(canvas.width / w, 0, 0, canvas.height / tall, 0, 0)
@@ -175,6 +186,8 @@ export class Writing {
     }
   }
 }
+
+const seedOf = (line: number) => 7 + line * 13
 
 /** When the pen passes each point: it slows down at the bends, and as it sets off and stops. */
 function pace({ x, y, length }: Stroke) {

@@ -18,12 +18,13 @@ the browser warns about it the first time, and the visit can go on from *Advance
 the firewall must let Node.js through on private networks.
 
 Useful parameters: `?webgl` forces WebGL 2, `?direct` skips the intro, `?panel`
-opens the control panel.
+opens the control panel, `?lang=es` writes the lines of *Hamlet* in Spanish.
 
 - `src/painting.ts` holds the estimated camera and turns painting pixels into world positions.
 - `src/scene/` builds the banks, the river, the flowers and Ophelia.
 - `C` leaves the painter's viewpoint for a free camera and `Esc` comes back; the panel's *Structure* folder shows the wireframe and hides parts of the set.
 - `src/ui/intro.ts` holds the opening, with the timings of *Storm over the Black Sea*.
+- `src/ui/hand.ts` is the alphabet of the quill, and `src/ui/pen.ts` writes with it in a worker while the scene loads.
 - `tools/` sculpts the head and the hands from points measured on the painting.
 
 The picture adapts to the machine: while the painting still covers the scene, `src/quality.ts` times a few

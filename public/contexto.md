@@ -62,11 +62,11 @@ Un cuadro detiene el tiempo. Aquí el tiempo vuelve a correr, pero la historia n
 
 ### Las palabras de la reina
 
-Cuando el marco termina de abrirse, en la orilla oscura espera un pequeño emblema: una flor dorada en su recuadro. Al pulsarlo, su recuadro se abre hasta ocupar el de una capitular, como las que los impresores antiguos grababan para abrir un texto. La flor va a su esquina, de ella baja un tallo que llena el fondo de volutas, y la letra aparece primero como un contorno y después como oro. Mientras tanto, una pluma invisible escribe a su lado, trazo a trazo, el relato de Gertrudis en el inglés de Shakespeare: «Her clothes spread wide…». De vez en cuando, una hoja o una flor de oro se suelta de la capitular, cae al río, abre unas ondas y se aleja con la corriente entre destellos, y en su lugar brota otra. El texto se queda mientras el cursor esté cerca. Medio minuto después de que se aleje, o al pulsar la capitular, varias plumas desandan sus trazos a la vez, una por línea, las volutas se enrollan, el recuadro se cierra y todo vuelve al emblema, listo para empezar otra vez.
+Mientras la escena se prepara, bajo el título del cuadro, una pluma invisible escribe trazo a trazo el relato de Gertrudis en el inglés de Shakespeare: «Her clothes spread wide…». Como en la obra, la escena llega primero en palabras. Cuando todo está listo, el visitante elige si quiere entrar con música o en silencio. Entonces las palabras se desvanecen, el cuadro crece hasta ocupar su sitio y lo que contaban empieza a suceder.
 
 La letra es la *secretary hand*, la escritura corriente en la Inglaterra de Shakespeare y la de sus seis firmas conocidas. No es una tipografía: cada letra se dibuja con los trazos de la pluma y la «d» se inclina hacia atrás, como entonces. Algunas formas de la época, como la «s» larga o la «h» que cuelga del renglón, se han acercado a las de hoy para que se lea sin esfuerzo.
 
-El texto también puede verse en castellano, con una «S» como capitular, si se añade `?lang=es` a la dirección de la página.
+El texto también puede verse en castellano si se añade `?lang=es` a la dirección de la página.
 
 ### Sigue siendo pintura
 
@@ -81,7 +81,7 @@ Hay además una coincidencia geográfica. Algunos estudiosos creen que pudo estr
 ## Cómo recorrerla
 
 - Mueve el puntero para mirar alrededor.
-- Activa o silencia la música abajo a la izquierda.
+- Al empezar, elige entre entrar con música o en silencio. Después puedes cambiarlo abajo a la izquierda.
 - Abre el panel de control (tecla **I**) para cambiar el agua, el viento, la luz o las pinceladas.
 - Pulsa **C** para salir del punto de vista del pintor y caminar por la escena, y **Esc** para volver.
 

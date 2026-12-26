@@ -10,8 +10,7 @@ import { banks } from './scene/banks'
 import { crowds, showAll } from './scene/crowds'
 import { dragonflies } from './scene/dragonflies'
 import { Drifters } from './scene/drifters'
-import { Fallen } from './scene/fallen'
-import { touch, widen } from './scene/ripples'
+import { widen } from './scene/ripples'
 import { flowers } from './scene/flowers'
 import { ophelia3d } from './scene/ophelia'
 import { above, river } from './scene/river'
@@ -21,7 +20,6 @@ import { createPanel } from './ui/panel'
 import { createStructure } from './ui/structure'
 import { Sound } from './ui/sound'
 import { createVitals } from './ui/vitals'
-import { Writing } from './ui/writing'
 
 const query = new URLSearchParams(location.search)
 const stage = document.getElementById('stage')!
@@ -53,9 +51,8 @@ async function start() {
   const blooms = flowers()
   blooms.name = 'flowers'
   drifters.mesh.name = 'petals'
-  const insects = dragonflies(), fallen = new Fallen()
-  fallen.group.name = 'fallen'
-  scene.add(blooms, above(drifters.mesh), above(insects.group), above(fallen.group), above(pollen()))
+  const insects = dragonflies()
+  scene.add(blooms, above(drifters.mesh), above(insects.group), above(pollen()))
   const structure = createStructure(scene), free = new FreeCamera(rig, canvas)
   const picture = new Picture(renderer, scene, rig.camera)
 
@@ -85,12 +82,6 @@ async function start() {
   const backend = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL 2'
   document.documentElement.dataset.backend = backend
 
-  let eye = rig.camera
-  // In English, as Shakespeare wrote it, unless the address asks for `lang=es`.
-  const writing = new Writing(stage, query.get('lang')?.toLowerCase().startsWith('es') ? 'es' : 'en', (picture, leaf, x, y, size) => {
-    const { clientWidth: w, clientHeight: h } = stage
-    fallen.drop(picture, leaf, (2 * x) / w - 1, 1 - (2 * y) / h, size / h, eye)
-  })
   if (query.has('still')) {
     // Single frames on demand, used to check the framing against the painting.
     const pose = (time: number, yaw: number, pitch: number) => {
@@ -119,7 +110,7 @@ async function start() {
         }
         picture.render(rig.camera)
       },
-      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality, writing, fallen, touch, widen
+      settings, compare, refreshCompare, scene, renderer, structure, picture, crowds, showAll, rig, pose, quality
     })
     return
   }
@@ -133,7 +124,7 @@ async function start() {
     }
     panel.controllersRecursive().forEach(c => c.updateDisplay())
   }
-  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam, write: () => writing.restart() }, structure, quality, backend)
+  const panel = createPanel({ compare: refreshCompare, volume: () => sound.setVolume(), free: roam }, structure, quality, backend)
   byId<HTMLButtonElement>('home').onclick = () => roam(false)
   const toggle = byId<HTMLButtonElement>('togglePanel')
   const showPanel = (on: boolean) => {
@@ -151,7 +142,7 @@ async function start() {
     if (key === 'c') roam(!view.free)
     if (key === 'escape' && view.free) roam(false)
   })
-  const sound = new Sound(byId<HTMLButtonElement>('sound'), byId('musicHint') ?? document.createElement('span'), byId('audioChoice'))
+  const sound = new Sound(byId<HTMLButtonElement>('sound'))
 
   stage.addEventListener('pointermove', e => {
     if (opening() || view.free) return
@@ -184,19 +175,16 @@ async function start() {
     rig.step(delta)
     animate(clock)
     const camera = free.step(delta), start = performance.now()
-    eye = camera
     widen(delta * tempo.now)
-    fallen.update(delta * tempo.now)
     showAll(camera !== rig.camera || uncounted())
     picture.render(camera)
     if (!opening()) {
       count(now)
       quality.watch(delta, start)
-      writing.step(delta)
     }
     if (first) {
       first = false
-      intro.finish(() => sound.start()).catch(console.error)
+      intro.finish(sound).catch(console.error)
     }
   })
 }

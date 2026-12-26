@@ -4,10 +4,9 @@ import { compare } from './compare'
 import { music } from './sound'
 import { view } from '../camera'
 import type { Quality } from '../quality'
-import { script } from './writing'
 import type { createStructure } from './structure'
 
-export function createPanel(refresh: { compare: () => void; volume: () => void; free: (on: boolean) => void; write: () => void }, structure: ReturnType<typeof createStructure>, quality: Quality, backend: string) {
+export function createPanel(refresh: { compare: () => void; volume: () => void; free: (on: boolean) => void }, structure: ReturnType<typeof createStructure>, quality: Quality, backend: string) {
   const gui = new GUI({ title: `Control Panel · ${backend}`, width: 300 })
   const { water, air, strokes } = settings
 
@@ -68,16 +67,6 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   const grade = gui.addFolder('Final pass')
   grade.add(settings.grade.brightness, 'value', 0.3, 3, 0.01).name('Brightness')
   grade.add(settings.grade.contrast, 'value', 0.3, 3, 0.01).name('Contrast')
-
-  const lines = gui.addFolder('Writing')
-  lines.add(script, 'on').name('Lines of Hamlet').listen()
-  lines.add({ again: refresh.write }, 'again').name('Write them again')
-  lines.add(script, 'speed', 0.25, 3, 0.05).name('Speed of the pen')
-  lines.add(script, 'back', 0.25, 8, 0.05).name('Speed of the undoing')
-  lines.add(script, 'size', 0.5, 1.6, 0.01).name('Size')
-  lines.addColor(script, 'ink').name('Ink')
-  lines.add(script, 'shadow', 0, 1, 0.01).name('Shadow')
-  lines.add(script, 'falls', 0, 3, 0.1).name('Leaves that fall')
 
   const sound = gui.addFolder('Sound')
   sound.add(music, 'volume', 0, 1, 0.01).name('Music volume').onChange(refresh.volume)

@@ -4,27 +4,27 @@ const TRACK = 'music/spem-in-alium.mp3'
 const ENTRY = 8.5, FADE_IN = 0.6
 /** Its first minute is about 10 dB softer than the rest, so it is lifted and then let down. */
 const LIFT = 2.2, SETTLED = 75
+/** Milliseconds that a slow download may hold the painting back. */
+const PATIENCE = 2500
 
 /** Volume of Storm over the Black Sea. */
 export const music = { volume: 0.62 }
 
 export class Sound {
-  private wanted = true
-  private started = false
-  private playing = false
-  private broken = false
+  broken = false
+  private wanted = false
   private audio = new Audio()
   private context?: AudioContext
   /** Shape of the entry, and the volume chosen in the panel. */
   private swell?: GainNode
   private level?: GainNode
-  private release?: () => void
-  private offer?: number
+  /** The recording, on its way or already sounding. */
+  private running?: Promise<void>
 
-  constructor(private button: HTMLButtonElement, private hint: HTMLElement, private choice: HTMLElement) {
+  constructor(private button: HTMLButtonElement) {
     const { audio } = this
     audio.preload = 'auto'
-    audio.addEventListener('loadedmetadata', () => { audio.currentTime = ENTRY }, { once: true })
+    audio.addEventListener('loadedmetadata', () => { if (!this.running) audio.currentTime = ENTRY }, { once: true })
     audio.addEventListener('error', () => this.fail())
     audio.addEventListener('ended', () => {
       audio.currentTime = ENTRY
@@ -37,22 +37,14 @@ export class Sound {
       this.level = this.context.createGain()
       this.context.createMediaElementSource(audio).connect(this.swell).connect(this.level).connect(this.context.destination)
       this.setVolume()
-      this.context.onstatechange = () => this.play()
     } catch {
       this.fail()
     }
-    const unlock = (event: Event) => {
-      const target = event.target as Node
-      if (button.contains(target) || choice.contains(target) || !this.wanted) return
-      this.context?.resume().then(() => {
-        if (!this.started) this.show(true)
-        this.play()
-      }).catch(() => {})
+    button.onclick = () => {
+      if (this.wanted) return this.mute()
+      this.ready()
+      void this.start()
     }
-    for (const type of ['pointerup', 'click', 'keydown', 'touchend']) document.addEventListener(type, unlock, { capture: true, passive: true })
-    button.onclick = () => (button.getAttribute('aria-pressed') === 'true' ? this.mute() : this.unmute())
-    choice.querySelector<HTMLButtonElement>('#withAudio')!.onclick = () => this.unmute()
-    choice.querySelector<HTMLButtonElement>('#withoutAudio')!.onclick = () => this.mute()
   }
 
   setVolume() {
@@ -60,36 +52,47 @@ export class Sound {
   }
 
   private show(on: boolean) {
+    this.wanted = on
+    this.button.hidden = false
     if (this.broken) return
     this.button.setAttribute('aria-pressed', String(on))
     this.button.textContent = on ? 'Sound on' : 'Sound off'
     this.button.title = `${on ? 'Mute' : 'Play'} music: Thomas Tallis, Spem in alium`
-    this.hint.textContent = on ? 'Music will start as the painting fades.' : 'Click anywhere on the screen to start the experience with music.'
   }
 
   /** Without the recording the experience goes on in silence. */
   private fail() {
-    this.show(false)
     this.broken = true
     this.wanted = false
     this.button.disabled = true
     this.button.textContent = 'Audio unavailable'
-    this.hint.textContent = ''
-    if (this.started) this.go()
   }
 
-  private go() {
-    clearTimeout(this.offer)
-    this.choice.hidden = true
-    this.button.hidden = false
-    this.release?.()
-    this.release = undefined
+  /**
+   * Sets the recording off, still unheard, so many seconds before its entry. Browsers only allow it
+   * while the visitor presses something, and the painting has yet to take its place.
+   */
+  ready(lead = 0) {
+    this.show(true)
+    if (this.broken) return
+    if (!this.running) this.audio.currentTime = ENTRY - lead
+    this.swell!.gain.cancelScheduledValues(0)
+    this.swell!.gain.value = 0
+    this.context!.resume().catch(() => {})
+    this.running = this.audio.play()
+    this.running.catch(() => { if (this.wanted) this.mute() })
   }
 
-  private ask() {
+  /** It is heard from now on. Resolves when it sounds, when it takes too long or when silence was chosen. */
+  async start() {
+    if (!this.wanted || this.broken) return
+    const sounds = this.running!.then(() => { if (this.wanted) this.enter() }).catch(() => {})
+    await Promise.race([sounds, new Promise(resolve => setTimeout(resolve, PATIENCE))])
+  }
+
+  mute() {
+    this.audio.pause()
     this.show(false)
-    this.button.hidden = true
-    this.choice.hidden = false
   }
 
   private enter() {
@@ -99,50 +102,5 @@ export class Sound {
     gain.setValueAtTime(0, now)
     gain.linearRampToValueAtTime(from, now + FADE_IN)
     if (left > FADE_IN) gain.linearRampToValueAtTime(1, now + left)
-  }
-
-  private play() {
-    if (!this.started || !this.wanted || this.playing || this.context?.state !== 'running') return
-    this.playing = true
-    clearTimeout(this.offer)
-    // A slow download must not hold the painting back for long.
-    this.offer = window.setTimeout(() => this.go(), 2500)
-    this.swell!.gain.value = 0
-    this.audio.play().then(() => {
-      this.enter()
-      this.show(true)
-      this.go()
-    }).catch(() => {
-      this.playing = false
-      clearTimeout(this.offer)
-      if (this.wanted && this.release) this.ask()
-    })
-  }
-
-  private unmute() {
-    this.wanted = true
-    this.show(true)
-    this.context?.resume().then(() => this.play()).catch(() => {})
-  }
-
-  private mute() {
-    this.wanted = false
-    this.playing = false
-    this.audio.pause()
-    this.show(false)
-    this.go()
-  }
-
-  /** Resolves when the music plays, or when the visitor prefers silence. */
-  start() {
-    this.started = true
-    return new Promise<void>(resolve => {
-      this.release = resolve
-      if (!this.wanted || !this.context) return this.go()
-      this.play()
-      if (!this.release || this.playing) return
-      this.context.resume().catch(() => {})
-      this.offer = window.setTimeout(() => this.ask(), 350)
-    })
   }
 }

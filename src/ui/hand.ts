@@ -214,6 +214,10 @@ const LETTERS: Record<string, readonly Letter[]> = {
   W: [
     { width: 1.92, heavy: 0, strokes: [[[-0.3, 1.3], [-0.08, 1.78], [0.22, 1.8], [0.3, 1.2], [0.3, 0.4], [0.46, 0], [0.78, 0.44], [1.02, 1.62, 1], [1, 0.56], [1.14, 0], [1.5, 0.34], [1.78, 1.2], [1.7, 1.86], [1.42, 1.8], [1.48, 1.44]]] }
   ],
+  // Two shafts that curl at the foot, and a bar that waves between them.
+  H: [
+    { width: 1.5, heavy: 0, strokes: [[[-0.34, 1.36], [-0.2, 1.8], [0.14, 1.96], [0.3, 1.66], [0.28, 0.9], [0.2, 0.2], [-0.04, -0.12], [-0.36, 0], [-0.34, 0.28]], [[1.34, 1.92], [1.08, 1.98], [1, 1.5], [0.98, 0.7], [1, 0.16], [1.16, -0.02], [1.44, 0.26]], [[0.02, 0.92], [0.32, 1.12], [0.72, 0.96], [1.2, 1.1]]] }
+  ],
   // The curve of the capital wraps itself in its own tail.
   S: [
     { width: 1.5, strokes: [[[1.24, 1.6], [1.2, 2.04], [0.78, 2.14], [0.46, 1.76], [0.64, 1.32], [1.06, 0.92], [1.08, 0.32], [0.64, -0.08], [-0.02, 0.08], [-0.46, 0.8], [-0.24, 1.8], [0.5, 2.54], [1.5, 2.66], [2.2, 2.3], [2.16, 1.96]]] }
@@ -248,12 +252,15 @@ export interface Row { strokes: Stroke[]; width: number }
 /** Pairs that would be taken for another letter if they stood as close as the rest. */
 const APART: Record<string, number> = { cl: 0.2, ch: 0.12, wi: 0.14, 's…': 0.3 }
 
+/** The letter that opens the text is so much taller than the rest, and written with so much more ink. */
+const GREAT = 1.6, FULL = 1.85
+
 /** `TIGHT`: how much of its natural room each letter takes. */
 const SLANT = 0.2, SPACE = 0.8, TIGHT = 0.93, FINE = 0.03
 /** The quill is cut broad and held askew: up to the right it draws hairlines, and down to the right its whole width. */
 const NIB = Math.PI * 0.24, THIN = 0.048, BROAD = 0.196
 
-function draw(points: readonly Point[], weight = 1, blot = random(1)): Stroke {
+function draw(points: readonly Point[], weight = 1, blot = random(1), ink = 1): Stroke {
   const stroke: Stroke = { x: [], y: [], width: [], length: 0 }, { x, y, width } = stroke
   for (let i = 0; i < points.length - 1; i++) {
     const b = points[i], c = points[i + 1]
@@ -287,13 +294,13 @@ function draw(points: readonly Point[], weight = 1, blot = random(1)): Stroke {
     for (let k = Math.max(0, i - 3); k <= Math.min(x.length - 1, i + 3); k++, count++) sum += raw[k] * (1 + 0.8 * pools[k]) + 0.21 * spills.reduce((all, s) => all + s.much * Math.exp(-(((k - s.at) / s.wide) ** 2)), 0)
     // It lands with a touch of ink, and leaves as a hair.
     const left = stroke.length - gone, end = stroke.length < 0.4 ? 1 : Math.min(1, 0.3 + left / 0.35)
-    width.push((sum / count) * end * (1 + 0.45 * Math.exp(-gone / 0.07)))
+    width.push((sum / count) * ink * end * (1 + 0.45 * Math.exp(-gone / 0.07)))
   }
   return stroke
 }
 
 /** A line of text as the movements of the pen that write it, from first to last. */
-export function write(text: string, seed: number, closes = false): Row {
+export function write(text: string, seed: number, opens = false, closes = false): Row {
   const r = random(seed), blot = random(seed + 500), strokes: Stroke[] = [], used: Record<string, number> = {}
   /** One of the forms that fit the place, but never the one just used. */
   const choose = (word: string, i: number, w: number) => {
@@ -306,9 +313,9 @@ export function write(text: string, seed: number, closes = false): Row {
   let x = 0
   text.split(' ').forEach((word, w, words) => {
     const late: Point[][] = []
-    let pen: Point[] = [], weight = 1, open = false
+    let pen: Point[] = [], weight = 1, ink = 1, open = false
     const lift = () => {
-      if (pen.length > 1) strokes.push(draw(pen, weight, blot))
+      if (pen.length > 1) strokes.push(draw(pen, weight, blot, ink))
       pen = []
     }
     const dot = () => {
@@ -326,7 +333,7 @@ export function write(text: string, seed: number, closes = false): Row {
       if (w) x += letter.clear ?? 0
       if (i) x += APART[word[i - 1] + word[i]] ?? 0
       // Nor is a form ever made twice alike: its proportions, its lean, its limbs and every bend change a little.
-      const size = 1 + r.spread(0.07), lean = SLANT + r.spread(0.06), rise = r.spread(0.05), wide = 1 + r.spread(0.13), up = 1 + r.spread(0.13), down = 1 + r.spread(0.2)
+      const great = opens && w + i === 0, size = (1 + r.spread(0.07)) * (great ? GREAT : 1), lean = SLANT + r.spread(0.06), rise = r.spread(0.05), wide = 1 + r.spread(0.13), up = 1 + r.spread(0.13), down = 1 + r.spread(0.2)
       const belly = r.spread(0.09), phase = r.range(0, 6.3), hand = 1 + r.spread(0.16)
       const place = (path: Path): Point[] => path.map(([px, py, corner]) => {
         const tall = py > 1 ? 1 + (py - 1) * up : py < 0 ? py * down : py, h = tall * size + rise + r.spread(0.035)
@@ -341,6 +348,7 @@ export function write(text: string, seed: number, closes = false): Row {
           pen = flown ? [...place(r.pick(flown)), ...placed.slice(1)] : placed
         }
         weight = hand * (letter.heavy === k ? 1.4 : 1)
+        ink = great ? FULL : 1
       })
       if (letter.late) late.push(place(letter.late))
       open = !!letter.to

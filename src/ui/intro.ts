@@ -1,4 +1,6 @@
 import { PAINTING } from '../painting'
+import type { Sound } from './sound'
+import { handwrite } from './writing'
 
 /** Timings of Storm over the Black Sea, in milliseconds. */
 const FIRST_STEP = 340, STEP = 690, STEP_MIN = 425, READY = 4640, READY_MIN = 715
@@ -12,7 +14,7 @@ const STEPS: [number, string][] = [
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, Math.max(0, ms)))
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 
-/** Loading screen, centring of the painting, blend into the scene and opening of the frame. */
+/** Loading screen where the queen's words are written, choice of sound, centring of the painting, blend into the scene and opening of the frame. */
 export class Intro {
   private root = document.getElementById('premiere')!
   private print = this.root.querySelector<HTMLImageElement>('#print img')!
@@ -48,6 +50,7 @@ export class Intro {
 
   async prepare() {
     if (this.skipped) return
+    handwrite(this.root.querySelector('canvas')!, this.still)
     this.print.src = PAINTING.url
     await Promise.all([this.print.decode(), document.fonts.ready])
     await frame()
@@ -62,15 +65,16 @@ export class Intro {
     await frame()
   }
 
-  async finish(music: () => Promise<void>) {
-    if (this.skipped) return void music()
+  async finish(sound: Sound) {
+    if (this.skipped) return sound.mute()
     this.report(96, 'First frame')
     await frame()
     if (!this.still) await wait(this.begun + Math.max(READY, this.last + READY_MIN) - performance.now())
     this.report(100, 'Scene ready')
     await wait(this.still ? 80 : HOLD)
+    await this.choice(sound)
     if (!this.still) await this.centre()
-    await music()
+    await sound.start()
     let expand: Animation | undefined
     if (!this.still) {
       this.fade = this.root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, easing: 'cubic-bezier(.44,0,.56,1)', fill: 'forwards' })
@@ -85,6 +89,22 @@ export class Intro {
     this.root.remove()
     document.body.classList.remove('opening')
     expand?.cancel()
+  }
+
+  /** The bar gives way to the two buttons, and nothing moves until one of them is pressed. */
+  private choice(sound: Sound) {
+    const choice = document.getElementById('audioChoice')!, loud = document.getElementById('withAudio')!, quiet = document.getElementById('withoutAudio')!
+    loud.hidden = sound.broken
+    this.root.classList.add('ready')
+    return new Promise<void>(resolve => {
+      const choose = (act: () => void) => () => {
+        act()
+        choice.inert = true
+        resolve()
+      }
+      loud.onclick = choose(() => sound.ready(this.still ? 0 : (CENTRE + FRAMED) / 1000))
+      quiet.onclick = choose(() => sound.mute())
+    })
   }
 
   private async centre() {

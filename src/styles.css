@@ -27,13 +27,6 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 
 #stage { position: fixed; inset: var(--bar) 0; overflow: hidden; }
 #scene { display: block; width: 100%; height: 100%; touch-action: none; }
-/* Lines of Hamlet, written over the scene. */
-.writing { position: absolute; pointer-events: none; }
-/* The great capital, when a press would put the text away. */
-.writing.initial { transition: filter .35s; }
-.writing.lit { filter: brightness(1.14); }
-/* Its picture is on the canvas under it. */
-#unfold { position: absolute; padding: 0; border-radius: 2px; }
 /* Help of the free camera. */
 #roam { position: fixed; z-index: 1001; left: max(2.2vw, 14px); bottom: calc(var(--bar) + 14px); display: none; align-items: center; gap: 1.1em; padding: 6px 13px; border-radius: 6px; background: #10150ccc; color: #d9d4ce; font-size: clamp(12px, .9vw, 15px); }
 .roaming #roam { display: flex; }
@@ -52,13 +45,16 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 .cover h1 { font-size: min(6.4vw, 12vh); line-height: 1.04; font-weight: 410; letter-spacing: -.032em; color: var(--primary); margin: 0; animation: arrive 1s both; }
 .cover h1 span { display: block; text-transform: uppercase; white-space: nowrap; transition: opacity .52s .08s, translate .56s ease-in; }
 .cover h1 small { display: block; font-size: .4em; color: #f5f0eb; margin-top: .32em; font-weight: 400; letter-spacing: -.018em; animation: arrive .85s .29s both; }
-.cover p { font-size: clamp(15px, 1.42vw, 29px); line-height: 1.34; margin: 1.52em auto 0; color: #e4e0dc; font-weight: 350; max-width: 21em; text-wrap: balance; animation: arrive .9s .5s both; }
-.gauge { width: 63%; margin: clamp(20px, 4.6vh, 66px) auto 0; }
+/* Lines of Hamlet, written while all loads. */
+#verse { display: block; width: min(100%, calc(38dvh * var(--aspect))); aspect-ratio: var(--aspect); margin: clamp(18px, 5vh, 60px) auto 0; }
+/* The two buttons take the place of the bar. */
+.foot { display: grid; align-items: center; margin-top: clamp(18px, 5vh, 60px); }
+.foot > * { grid-area: 1 / 1; transition: opacity .5s, visibility .5s; }
+#premiere:not(.ready) #audioChoice, .ready .gauge { opacity: 0; visibility: hidden; }
+.gauge { width: 63%; margin: 0 auto; }
 .gauge div { height: 2px; background: #20282b; }
 .gauge div::before { content: ''; display: block; height: 100%; background: var(--primary); box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 56%, transparent); transform-origin: left; transform: scaleX(var(--progress, 0)); transition: transform .43s ease-out; }
 .gauge output { display: block; width: 145%; min-height: 1.4em; margin: 15px 0 0 -22.5%; color: #aaa29c; letter-spacing: .015em; font: clamp(10px, .82vw, 15px)/1.4 ui-monospace, Consolas, monospace; }
-#musicHint { display: block; margin: clamp(14px, 2.7vh, 36px) auto 0; min-height: 2.7em; font-size: clamp(13px, 1.08vw, 20px); line-height: 1.35; color: #c6d3a4; text-wrap: balance; animation: arrive .65s .3s both; }
-#musicHint:not(:empty)::before { content: '♪'; color: var(--primary); margin-right: .48em; }
 .prints { width: min(34vw, 65vh); aspect-ratio: 2000 / 1360; justify-self: center; }
 #print { --tilt: 3.5deg; width: 100%; aspect-ratio: 2000 / 1360; opacity: 0; background: #000; transform: rotate(var(--tilt)); outline: clamp(4px, .48vw, 12px) solid var(--paper); box-shadow: 0 11px 26px #0009; }
 /* The painting has an arched top; its blank corners are cut away. */
@@ -75,7 +71,7 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #premiere.framed { z-index: 998; background: transparent; }
 #premiere.framed #print { outline: none; box-shadow: none; }
 
-#title, #vitals, .credit, #sound, #cinemaBar, #audioChoice { position: fixed; z-index: 1001; }
+#title, #vitals, .credit, #sound, #cinemaBar { position: fixed; z-index: 1001; }
 #title { left: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; gap: .4em; font-size: clamp(13px, 1.1vw, 20px); color: #c6c3be; transition: opacity .55s; }
 #title strong { font-weight: 500; font-size: 1.25em; color: var(--primary); }
 #vitals { right: max(2.2vw, 14px); top: 0; height: var(--band); display: flex; align-items: center; font-size: clamp(10px, .72vw, 13px); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #7d7a75; transition: opacity 1.2s .4s; }
@@ -91,8 +87,8 @@ button { color: inherit; background: none; border: 0; font: inherit; cursor: poi
 #cinemaBar button { display: flex; align-items: center; gap: .56em; padding: 7px 4px; color: var(--primary); white-space: nowrap; }
 #cinemaBar kbd { font: 500 .9em var(--type); min-width: 1.65em; line-height: 1.68; border: 1px solid currentColor; border-radius: 4px; }
 #cinemaBar button:hover { color: #fff; }
-#audioChoice { left: 50%; bottom: 0; translate: -50%; z-index: 1003; height: var(--band); display: flex; align-items: center; gap: clamp(10px, 1.5vw, 25px); font-size: clamp(13px, 1vw, 17px); }
-#audioChoice button { white-space: nowrap; border-radius: 4px; padding: 6px 9px; color: #c6c3be; }
+#audioChoice { display: flex; justify-content: center; gap: clamp(10px, 1.5vw, 25px); font-size: clamp(14px, 1.15vw, 20px); }
+#audioChoice button { white-space: nowrap; border-radius: 4px; padding: 8px 14px; color: #c6c3be; }
 #audioChoice #withAudio { color: var(--primary); border: 1px solid currentColor; }
 #audioChoice button:hover { color: #fff; }
 
@@ -110,7 +106,7 @@ body .lil-gui.lil-root { position: fixed; z-index: 1002; top: auto; right: 2.2vw
 }
 @media (max-width: 980px) {
   body { --natural-bar: max(58px, 9dvh); }
-  #cinemaBar, #audioChoice { padding-bottom: 21px; }
+  #cinemaBar { padding-bottom: 21px; }
   .credit { bottom: 5px; font-size: 10px; }
   #sound { bottom: 2px; font-size: 10px; padding: 4px; }
 }

@@ -17,8 +17,7 @@ const ZONES: [N, number, string[]][] = [
   [strokes.irises, 13, ['irises']],
   [strokes.plants, 5.5, ['bush', 'leaves', 'boughs', 'ground', 'fringe', 'backdrop']],
   [strokes.flowers, 4.5, ['flowers', 'petals']],
-  [strokes.ophelia, 7, ['ophelia']],
-  [strokes.flowers.mul(0.06), 3, ['fallen']]
+  [strokes.ophelia, 7, ['ophelia']]
 ]
 /** Half width, much the same everywhere: that of a fine sable brush. */
 const WIDTH = 2.1

@@ -1,5 +1,5 @@
 import { smooth } from '../random'
-import { Current } from './current'
+import { Current, wipe } from './current'
 import { write, type Row, type Stroke } from './hand'
 
 /** The queen tells of the death of Ophelia: Hamlet, act IV, scene VII. */
@@ -12,7 +12,7 @@ const LINES = [
 ]
 
 /** Edited live from the control panel. `height` goes from the head of Ophelia, at 0, to the upper edge, at 1. */
-export const script = { on: true, speed: 1, size: 1, height: 0.62, ink: '#f4ecd6' }
+export const script = { on: true, speed: 1, size: 1, height: 0.62, ink: '#080604', glow: 0.85 }
 
 /** In seconds: before the first line, a line at rest once written, and the start that the water has over the next one. */
 const BEFORE = 2.2, REST = 1.9, AHEAD = 3.2
@@ -24,19 +24,22 @@ const HEAD = 0.0175
 const TAILS = 2.4
 /** Ink that a dip of the quill holds, in the same heights: it goes pale little by little. */
 const DIP = 62
+/** Dark ink needs a little more body than a light one to look the same. */
+const BODY = 1.12
 /** Heights of an x between two rows, when a line does not fit in one. */
 const LEADING = 3.9
-/** The shade under the ink is drawn this much smaller; enlarged, it comes out soft. */
-const SHADE = 1 / 7
+/** The glow behind the ink is drawn this much smaller, as a line a little broader than the stroke, and then blurred: both in the same heights. */
+const SMALL = 1 / 5, REACH = 0.3, BLUR = 0.23, LIGHT = '#fffaf0'
 
 interface Move { stroke: Stroke; x: number; y: number; start: number; times: number[]; ink: number }
 
 /** Lines written with a quill over the scene, one after another. The river carries each away, and leaves room for the next. */
 export class Writing {
   private paper = document.createElement('canvas')
-  private shade = document.createElement('canvas')
+  private glow = document.createElement('canvas')
+  private halo = document.createElement('canvas')
   private water = document.createElement('canvas')
-  private current = new Current(this.water)
+  private current = new Current(this.water, this.halo, LIGHT, REACH)
   private moves: Move[] = []
   private line = 0
   private time = -BEFORE
@@ -53,7 +56,7 @@ export class Writing {
   private done = false
 
   constructor(private stage: HTMLElement) {
-    for (const [canvas, name] of [[this.shade, 'shade'], [this.water, 'water'], [this.paper, 'ink']] as const) {
+    for (const [canvas, name] of [[this.halo, 'halo'], [this.glow, 'glow'], [this.water, 'water'], [this.paper, 'ink']] as const) {
       canvas.className = `writing ${name}`
       stage.append(canvas)
     }
@@ -73,7 +76,7 @@ export class Writing {
 
   step(delta: number) {
     const shown = script.on && !this.done
-    this.paper.hidden = this.shade.hidden = this.water.hidden = !shown
+    this.paper.hidden = this.glow.hidden = this.water.hidden = this.halo.hidden = !shown
     if (!shown) return
     this.time += delta * (this.time > 0 && this.time < this.length ? script.speed : 1)
     const last = this.line === LINES.length - 1
@@ -109,9 +112,7 @@ export class Writing {
     }
     const loose = this.time - this.length - REST
     if (loose > 0 && !this.gone) this.release()
-    const left = 1 - smooth(0, 1.5, loose)
-    this.shade.style.opacity = String(left * 0.62)
-    this.shade.style.transform = loose > 0 ? `translateX(${(1.6 * loose ** 2 * this.unit).toFixed(1)}px)` : ''
+    this.glow.style.opacity = this.halo.style.opacity = String(script.glow)
     if (this.gone) return
     while (this.move < this.moves.length) {
       const m = this.moves[this.move]
@@ -133,16 +134,16 @@ export class Writing {
     // The water works in the pixels of the screen, and the pen in those of its sheet.
     const down = this.paper.offsetTop - this.water.offsetTop
     const strokes = moves.map(({ stroke, x, y, ink }) => ({
-      x: stroke.x.map(v => x + v * unit), y: stroke.y.map(v => y + down - v * unit), width: stroke.width.map(v => v * unit), ink: this.tint(ink + stroke.length / 2)
+      x: stroke.x.map(v => x + v * unit), y: stroke.y.map(v => y + down - v * unit), width: stroke.width.map(v => v * BODY * unit), ink: this.tint(ink + stroke.length / 2)
     }))
     const ends = strokes.flatMap(s => [s.x[0], s.x[s.x.length - 1]])
     this.current.take(strokes, unit, Math.min(...ends), Math.max(...ends))
-    this.paper.getContext('2d')!.clearRect(0, 0, this.paper.width, this.paper.height)
+    for (const canvas of [this.paper, this.glow]) wipe(canvas)
   }
 
   /** The colour of the ink once the quill has written so much since the start. */
   private tint(spent: number) {
-    return tone(script.ink, 1 - 0.2 * ((spent % DIP) / DIP) ** 1.6)
+    return mixed(script.ink, 0.2 * ((spent % DIP) / DIP) ** 1.6)
   }
 
   /** Chooses the size for the screen, and plans every movement of the pen. */
@@ -186,7 +187,8 @@ export class Writing {
     this.length = clock
     this.paper.setAttribute('aria-label', text)
     const scale = Math.min(2, devicePixelRatio)
-    for (const [canvas, k] of [[this.paper, scale], [this.shade, SHADE]] as const) {
+    this.glow.style.filter = this.halo.style.filter = `blur(${(BLUR * unit).toFixed(1)}px)`
+    for (const [canvas, k] of [[this.paper, scale], [this.glow, SMALL]] as const) {
       // Setting the size also wipes it clean.
       canvas.width = Math.ceil(w * k)
       canvas.height = Math.ceil(tall * k)
@@ -201,23 +203,25 @@ export class Writing {
     if (size !== this.pool) {
       this.pool = size
       this.current.clear()
-      this.water.width = Math.ceil(w * scale)
-      this.water.height = Math.ceil(deep * scale)
-      this.water.style.top = `${from}px`
-      this.water.style.height = `${deep}px`
-      this.water.getContext('2d')!.setTransform(this.water.width / w, 0, 0, this.water.height / deep, 0, 0)
+      for (const [canvas, k] of [[this.water, scale], [this.halo, SMALL]] as const) {
+        canvas.width = Math.ceil(w * k)
+        canvas.height = Math.ceil(deep * k)
+        canvas.style.top = `${from}px`
+        canvas.style.height = `${deep}px`
+        canvas.getContext('2d')!.setTransform(canvas.width / w, 0, 0, canvas.height / deep, 0, 0)
+      }
     }
   }
 
   private trace(m: Move, from: number, to: number) {
-    const { stroke, x, y } = m, { unit } = this, ink = this.paper.getContext('2d')!, shade = this.shade.getContext('2d')!
-    shade.strokeStyle = '#050703'
+    const { stroke, x, y } = m, { unit } = this, ink = this.paper.getContext('2d')!, glow = this.glow.getContext('2d')!
+    glow.strokeStyle = LIGHT
     for (let i = from + 1; i <= to; i++) {
       const ax = x + stroke.x[i - 1] * unit, ay = y - stroke.y[i - 1] * unit, bx = x + stroke.x[i] * unit, by = y - stroke.y[i] * unit
       ink.strokeStyle = this.tint(m.ink + (stroke.length * i) / stroke.x.length)
-      ink.lineWidth = Math.max(1, stroke.width[i] * unit)
-      shade.lineWidth = Math.max(9, stroke.width[i] * unit + 0.5 * unit)
-      for (const c of [shade, ink]) {
+      ink.lineWidth = Math.max(1.4, stroke.width[i] * BODY * unit)
+      glow.lineWidth = Math.max(5, stroke.width[i] * unit + REACH * unit)
+      for (const c of [glow, ink]) {
         c.beginPath()
         c.moveTo(ax, ay)
         c.lineTo(bx, by)
@@ -244,4 +248,6 @@ function pace({ x, y, length }: Stroke) {
   return times
 }
 
-const tone = (hex: string, k: number) => `rgb(${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).join()})`
+/** Iron-gall ink turns brown where it is thin. */
+const THINNED = [104, 78, 52]
+const mixed = (hex: string, k: number) => `rgb(${[1, 3, 5].map((at, i) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - k) + THINNED[i] * k)).join()})`

@@ -76,6 +76,7 @@ export function createPanel(refresh: { compare: () => void; volume: () => void; 
   lines.add(script, 'size', 0.5, 2, 0.01).name('Size')
   lines.add(script, 'height', -1, 0.9, 0.01).name('Height over Ophelia')
   lines.addColor(script, 'ink').name('Ink')
+  lines.add(script, 'glow', 0, 1, 0.01).name('Glow')
 
   const sound = gui.addFolder('Sound')
   sound.add(music, 'volume', 0, 1, 0.01).name('Music volume').onChange(refresh.volume)

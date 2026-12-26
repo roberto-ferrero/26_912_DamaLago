@@ -26,7 +26,8 @@ export class Current {
   private clock = 0
   private seed = 1
 
-  constructor(private canvas: HTMLCanvasElement) {}
+  /** The threads go on one canvas, and the light behind them, as wide as `reach`, on a smaller one. */
+  constructor(private canvas: HTMLCanvasElement, private halo: HTMLCanvasElement, private light: string, private reach: number) {}
 
   get running() { return this.threads.length > 0 }
 
@@ -77,15 +78,8 @@ export class Current {
 
   clear() {
     this.threads = []
-    this.wipe()
-  }
-
-  private wipe() {
-    const c = this.canvas.getContext('2d')!
-    c.save()
-    c.resetTransform()
-    c.clearRect(0, 0, this.canvas.width, this.canvas.height)
-    c.restore()
+    wipe(this.canvas)
+    wipe(this.halo)
   }
 
   step(delta: number, width: number) {
@@ -95,9 +89,15 @@ export class Current {
     const steps = Math.ceil(delta / 0.034), dt = delta / steps
     for (let s = 0; s < steps; s++) for (const thread of this.threads) this.carry(thread, dt)
     this.threads = this.threads.filter(t => t.age < t.life && t.at[0] < width + 4 * this.unit)
-    this.wipe()
-    const c = this.canvas.getContext('2d')!
-    for (const thread of this.threads) this.draw(c, thread)
+    wipe(this.canvas)
+    wipe(this.halo)
+    const c = this.canvas.getContext('2d')!, halo = this.halo.getContext('2d')!
+    halo.strokeStyle = this.light
+    halo.lineCap = halo.lineJoin = 'round'
+    for (const thread of this.threads) {
+      this.draw(c, thread)
+      this.shine(halo, thread)
+    }
   }
 
   private carry(thread: Thread, dt: number) {
@@ -130,6 +130,17 @@ export class Current {
     }
   }
 
+  /** Light around a thread. It narrows as the thread wears out. */
+  private shine(c: CanvasRenderingContext2D, { at, since, half, age, life, faint }: Thread) {
+    const worn = smooth(0.4 * life, life, age), n = since.length, loose = smooth(0, 1.6, Math.max(since[0], since[n - 1]))
+    c.globalAlpha = (1 - worn) * (1 - loose * (1 - 0.45 * faint))
+    c.lineWidth = Math.max(5, half[n >> 1] * 2 + this.reach * this.unit) * (1 - 0.35 * loose)
+    c.beginPath()
+    c.moveTo(at[0], at[1])
+    for (let k = 1; k < n; k++) c.lineTo(at[k * 2], at[k * 2 + 1])
+    c.stroke()
+  }
+
   private draw(c: CanvasRenderingContext2D, { at, half, rest, age, life, faint, ink, since }: Thread) {
     const n = half.length, worn = smooth(0.4 * life, life, age)
     // Ink that is drawn out grows thin.
@@ -147,6 +158,15 @@ export class Current {
     }
     c.fill()
   }
+}
+
+/** Clears a canvas, whatever the scale it is drawn at. */
+export function wipe(canvas: HTMLCanvasElement) {
+  const c = canvas.getContext('2d')!
+  c.save()
+  c.resetTransform()
+  c.clearRect(0, 0, canvas.width, canvas.height)
+  c.restore()
 }
 
 function length(at: Float32Array) {
